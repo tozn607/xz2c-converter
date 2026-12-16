@@ -15,7 +15,7 @@ Japanese XZ2 Compact units ship with a `3648 MiB` `system` partition (too small 
 
 - **Bootloader unlocked** (`fastboot getvar unlocked` returns `yes`).
 - **Custom recovery booted** (**TWRP** or **Lineage Recovery**) with USB debugging / ADB active.
-  - In **Lineage Recovery**, enable **Advanced → Enable ADB** (and root access if prompted).
+  - **Lineage Recovery users:** You must manually enable ADB after booting into recovery: **Advanced => Enable ADB**.
 - **Python 3.8+** installed on Windows or macOS.
 - **Android `platform-tools` (`adb`)** installed and on `PATH` (or set `XZ2C_ADB=/path/to/adb`, or place the `platform-tools/` folder inside this repository).
 - Reliable USB cable (USB 2.0 port recommended).
@@ -36,7 +36,7 @@ On startup without subcommands, the tool prompts you to choose **English** or **
 
 ### 4. Step-by-Step Guided Conversion (Live Mode)
 
-1. Boot your phone into **TWRP** or **Lineage Recovery** and connect it via USB.
+1. Boot your phone into **TWRP** or **Lineage Recovery** and connect it via USB. If using **Lineage Recovery**, go to **Advanced => Enable ADB** first so `adb` can see the device.
 2. Launch `xz2c-converter` and select **1. Live Guided Conversion**.
 3. Choose the target slot:
    - `a` (`system_a`, default for daily use)
@@ -96,7 +96,7 @@ python3 main.py --lang en modem patch-oem --slot a
 <a id="tiếng-việt"></a>
 ## Tiếng Việt
 
-Công cụ đa nền tảng (Windows & macOS) giúp chuẩn bị **Sony Xperia XZ2 Compact** bản Nhật (`SO-05K` / `SOV37` / `702SO` / `apollo`) đã mở khóa bootloader để cài các bản ROM quốc tế và GSI.
+Công cụ Windows & macOS giúp chuẩn bị **Sony Xperia XZ2 Compact** bản Nhật (`SO-05K` / `SOV37` / `702SO` / `apollo`) đã mở khóa bootloader để cài các bản ROM quốc tế và GSI.
 
 Các máy XZ2 Compact Nhật mặc định chỉ có phân vùng `system` `3648 MiB` (quá nhỏ cho GSI hiện đại và ROM như LineageOS 22+) và bị khóa cấu hình modem/NV theo nhà mạng Nhật. `xz2c-converter` tự động sao lưu các phân vùng quan trọng, mở rộng `system_a` hoặc `system_b`, di chuyển dữ liệu các phân vùng bị đẩy lùi một cách an toàn, format `userdata` và sửa lỗi modem/EFS/IMS.
 
@@ -104,7 +104,7 @@ Các máy XZ2 Compact Nhật mặc định chỉ có phân vùng `system` `3648 
 
 - **Đã mở khóa Bootloader** (`fastboot getvar unlocked` trả về `yes`).
 - **Đã vào Recovery** (**TWRP** hoặc **Lineage Recovery**) và kết nối được `adb`.
-  - Trong **Lineage Recovery**, bật **Advanced → Enable ADB** (và cấp quyền root nếu được hỏi).
+  - **Người dùng Lineage Recovery:** Sau khi vào recovery, bạn phải tự bật ADB thủ công: **Advanced => Enable ADB**.
 - Đã cài **Python 3.8+** trên Windows hoặc macOS.
 - Đã cài **Android `platform-tools` (`adb`)** trong `PATH` (hoặc đặt biến môi trường `XZ2C_ADB=/duong/dan/adb`, hoặc chép thư mục `platform-tools/` vào thư mục repo này).
 - Cáp USB tốt (khuyên dùng cổng USB 2.0).
@@ -125,7 +125,7 @@ Khi mở không kèm tham số, công cụ sẽ hỏi chọn ngôn ngữ (**Engl
 
 ### 4. Hướng dẫn chuyển đổi trực tiếp từng bước (Live Mode)
 
-1. Khởi động điện thoại vào **TWRP** hoặc **Lineage Recovery** và cắm cáp USB.
+1. Khởi động điện thoại vào **TWRP** hoặc **Lineage Recovery** và cắm cáp USB. Nếu dùng **Lineage Recovery**, hãy vào **Advanced => Enable ADB** trước để `adb` nhận diện được thiết bị.
 2. Mở `xz2c-converter` và chọn **1. Chuyển đổi Trực tiếp**.
 3. Chọn slot mục tiêu:
    - `a` (`system_a`, mặc định cho hệ thống chính)
