@@ -20,7 +20,7 @@ GPT_SIG = b"EFI PART"
 SECTORS_PER_MIB = 256
 MIN_SYSTEM_MIB = 3648
 MAX_SYSTEM_MIB = 16384
-PRESET_MINIMAL_MIB = 5120
+TINY_B_MIB = 64
 PRESET_RECOMMENDED_MIB = 6144
 PRESET_HEAVY_MIB = 8192
 PRESET_STANDARD_MIB = 9648
@@ -183,6 +183,7 @@ class ResizeResult:
     moved: list[tuple[str, int, int, int]]  # (name, old_start, new_start, count)
     is_disjoint: bool
     report_lines: list[str]
+    zero_regions: tuple[tuple[str, int, int], ...] = ()
 
 
 def build_resized_tables(
@@ -192,14 +193,19 @@ def build_resized_tables(
     disk_sectors: int | None = None,
     tr: Translator | None = None,
 ) -> ResizeResult:
-    """Validate GPT, enlarge system_<slot> (or both A/B), shift intermediate partitions, and recompute CRCs."""
+    """Validate GPT, enlarge system_<slot> (or both / tiny-b), shift intermediate partitions, and recompute CRCs."""
     tr = tr or Translator("en")
-    if slot not in ("a", "b", "both"):
-        raise GptError(tr.t("invalid_slot"))
+    if slot not in ("a", "b", "both", "tiny-b"):
+        raise GptError(tr.t("invalid_target_slot"))
 
     g = GptTable(raw_main, 0, "main", tr=tr)
     hok, aok = g.check()
-    sys_name = "system_a+b" if slot == "both" else f"system_{slot}"
+    if slot == "both":
+        sys_name = "system_a+b"
+    elif slot == "tiny-b":
+        sys_name = "system_a+tiny_b"
+    else:
+        sys_name = f"system_{slot}"
     lines = [tr.t("gpt_crc_status", hcrc="OK" if hok else "BAD", acrc="OK" if aok else "BAD")]
 
     parts = g.entries()
@@ -217,6 +223,7 @@ def build_resized_tables(
     target_sectors = target_mib * SECTORS_PER_MIB
     moved: list[dict] = []
     new_parts: list[dict] = []
+    zero_regions: list[tuple[str, int, int]] = []
 
     if slot == "both":
         if "system_a" not in idx or "system_b" not in idx or "userdata" not in idx:
@@ -262,6 +269,65 @@ def build_resized_tables(
 
         if not moved:
             raise GptError(tr.t("gpt_no_moved", sys_name=sys_name))
+
+        moved_by_num = {m["num"]: m for m in moved}
+        for p in parts:
+            if p["name"] == "system_a":
+                new_parts.append(sa_new)
+            elif p["name"] == "system_b":
+                new_parts.append(sb_new)
+            elif p["name"] == "userdata":
+                new_parts.append(ud_new)
+            elif p["num"] in moved_by_num:
+                new_parts.append(moved_by_num[p["num"]])
+            else:
+                new_parts.append(p)
+    elif slot == "tiny-b":
+        if "system_a" not in idx or "system_b" not in idx or "userdata" not in idx:
+            raise GptError(tr.t("gpt_missing_parts", sys_name="system_a / system_b"))
+        sa = idx["system_a"]
+        sb = idx["system_b"]
+        ud = idx["userdata"]
+        if not (sa["end"] < sb["start"] and sb["end"] < ud["start"]):
+            raise GptError(tr.t("gpt_bad_order", sys_name="system_a / system_b"))
+
+        cur_a_sectors = sa["end"] - sa["start"] + 1
+        cur_b_sectors = sb["end"] - sb["start"] + 1
+        cur_mib = sectors_to_mib(cur_a_sectors)
+        target_b_sectors = TINY_B_MIB * SECTORS_PER_MIB
+        delta_a = target_sectors - cur_a_sectors
+        delta_b = target_b_sectors - cur_b_sectors
+        if delta_a < 0:
+            raise GptError(tr.t("gpt_no_shrink"))
+        if delta_a == 0 and delta_b == 0:
+            raise GptError(tr.t("gpt_same_size", target=target_mib, current=cur_mib))
+
+        delta = delta_a + delta_b
+        sa_new = dict(sa)
+        sa_new["end"] = sa["end"] + delta_a
+        sb_new = dict(sb)
+        sb_new["start"] = sb["start"] + delta_a
+        sb_new["end"] = sb_new["start"] + target_b_sectors - 1
+        ud_new = dict(ud)
+        ud_new["start"] = ud["start"] + delta
+
+        for p in parts:
+            if delta_a != 0 and p["start"] > sa["end"] and p["end"] < sb["start"]:
+                q = dict(p)
+                q["start"] = p["start"] + delta_a
+                q["end"] = p["end"] + delta_a
+                moved.append(q)
+            elif delta != 0 and p["start"] > sb["end"] and p["end"] < ud["start"]:
+                q = dict(p)
+                q["start"] = p["start"] + delta
+                q["end"] = p["end"] + delta
+                moved.append(q)
+
+        if not moved:
+            raise GptError(tr.t("gpt_no_moved", sys_name=sys_name))
+
+        # Clear first 1 MiB of tiny system_b so no stale filesystem header remains
+        zero_regions.append(("system_b(head)", sb_new["start"], min(SECTORS_PER_MIB, target_b_sectors)))
 
         moved_by_num = {m["num"]: m for m in moved}
         for p in parts:
@@ -357,7 +423,8 @@ def build_resized_tables(
         )
         for m in moved
     ]
-    is_disjoint = all(
+    has_backward = any(m[2] < m[1] for m in moved_info)
+    is_disjoint = (not has_backward) and all(
         dst_end < src_start or dst_start > src_end
         for _, src_start, _, src_cnt in moved_info
         for src_end in (src_start + src_cnt - 1,)
@@ -365,14 +432,16 @@ def build_resized_tables(
         for dst_end in (dst_start + dst_cnt - 1,)
     )
 
+    delta_mib_val = abs(delta) * SECTOR_SIZE // 1048576
+    delta_sign = "+" if delta >= 0 else "-"
     lines.append(
         tr.t(
             "gpt_resize_summary",
             sys_name=sys_name,
             cur=cur_mib,
             target=target_mib,
-            delta_sign="+",
-            delta_mib=delta * SECTOR_SIZE // 1048576,
+            delta_sign=delta_sign,
+            delta_mib=delta_mib_val,
             moved_count=len(moved),
             ud_new=ud_new_mib,
         )
@@ -395,34 +464,48 @@ def build_resized_tables(
         moved=moved_info,
         is_disjoint=is_disjoint,
         report_lines=lines,
+        zero_regions=tuple(zero_regions),
     )
 
 
-def generate_relocate_script(moved_info: list[tuple[str, int, int, int]], delta: int, sys_name: str) -> str:
+def generate_relocate_script(
+    moved_info: list[tuple[str, int, int, int]],
+    delta: int,
+    sys_name: str,
+    zero_regions: tuple[tuple[str, int, int], ...] = (),
+) -> str:
     """Generate an overlap-safe POSIX sh script to copy shifted partitions.
 
-    Partitions are sorted by old_start descending (closest to userdata first).
-    Any partition larger than delta is copied in reverse chunks <= delta so
-    forward-shifting never overwrites unread source sectors.
+    Forward moves (new_start > old_start) are sorted by old_start descending
+    and reverse-chunked if count > shift. Backward moves (new_start < old_start)
+    are sorted by old_start ascending and forward-chunked if count > |shift|.
     """
+    sign = "+" if delta >= 0 else ""
     lines = [
         "#!/bin/sh",
-        f"# Generated by xz2c-converter for {sys_name} (+{delta} sectors)",
+        f"# Generated by xz2c-converter for {sys_name} ({sign}{delta} sectors)",
         "DEV=/dev/block/sda",
         f"BS={SECTOR_SIZE}",
         "FAIL=0",
     ]
-    for name, old_start, new_start, count in sorted(moved_info, key=lambda x: x[1], reverse=True):
+
+    forward_moves: list[tuple[str, int, int, int]] = []
+    backward_moves: list[tuple[str, int, int, int]] = []
+    zero_fsmeta: list[tuple[int, int]] = []
+
+    for name, old_start, new_start, count in moved_info:
         if name == "userdata":
             lines.append("# skip userdata: formatted separately with mke2fs")
             continue
         if name == "fsmetadata":
-            lines.append(
-                f'printf "  {"fsmetadata(zero)":<16} -> {new_start}  "; '
-                f"dd if=/dev/zero of=$DEV bs=$BS seek={new_start} count={count} conv=notrunc 2>/dev/null "
-                "&& echo OK || { echo FAIL; FAIL=1; }"
-            )
+            zero_fsmeta.append((new_start, count))
             continue
+        if new_start > old_start:
+            forward_moves.append((name, old_start, new_start, count))
+        elif new_start < old_start:
+            backward_moves.append((name, old_start, new_start, count))
+
+    for name, old_start, new_start, count in sorted(forward_moves, key=lambda x: x[1], reverse=True):
         part_shift = new_start - old_start
         if count <= part_shift:
             lines.append(
@@ -445,6 +528,43 @@ def generate_relocate_script(moved_info: list[tuple[str, int, int, int]], delta:
                 )
             lines.append('[ "$PART_OK" -eq 1 ] && echo OK || { echo FAIL; FAIL=1; }')
 
+    for name, old_start, new_start, count in sorted(backward_moves, key=lambda x: x[1]):
+        part_shift = old_start - new_start
+        if count <= part_shift:
+            lines.append(
+                f'printf "  {name:<16} {old_start} -> {new_start}  "; '
+                f"dd if=$DEV of=$DEV bs=$BS skip={old_start} seek={new_start} count={count} conv=notrunc 2>/dev/null "
+                "&& echo OK || { echo FAIL; FAIL=1; }"
+            )
+        else:
+            lines.append(f'printf "  {name:<16} {old_start} -> {new_start} (chunked)  "; ')
+            lines.append("PART_OK=1")
+            offset = 0
+            while offset < count:
+                chunk = min(part_shift, count - offset)
+                src_lba = old_start + offset
+                dst_lba = new_start + offset
+                lines.append(
+                    f"dd if=$DEV of=$DEV bs=$BS skip={src_lba} seek={dst_lba} count={chunk} conv=notrunc 2>/dev/null "
+                    "|| PART_OK=0"
+                )
+                offset += chunk
+            lines.append('[ "$PART_OK" -eq 1 ] && echo OK || { echo FAIL; FAIL=1; }')
+
+    for new_start, count in zero_fsmeta:
+        lines.append(
+            f'printf "  {"fsmetadata(zero)":<16} -> {new_start}  "; '
+            f"dd if=/dev/zero of=$DEV bs=$BS seek={new_start} count={count} conv=notrunc 2>/dev/null "
+            "&& echo OK || { echo FAIL; FAIL=1; }"
+        )
+
+    for z_name, z_start, z_count in zero_regions:
+        lines.append(
+            f'printf "  {z_name:<16} -> {z_start}  "; '
+            f"dd if=/dev/zero of=$DEV bs=$BS seek={z_start} count={z_count} conv=notrunc 2>/dev/null "
+            "&& echo OK || { echo FAIL; FAIL=1; }"
+        )
+
     lines.extend(
         [
             "sync",
@@ -462,6 +582,12 @@ def generate_flash_commands(res: ResizeResult) -> str:
             "fastboot flash vbmeta_a vbmeta.img --disable-verity --disable-verification\n"
             "fastboot flash vbmeta_b vbmeta.img --disable-verity --disable-verification\n"
             "fastboot flash boot_a boot.img"
+        )
+    elif res.sys_name == "system_a+tiny_b":
+        vb_cmd = (
+            "fastboot flash vbmeta_a vbmeta.img --disable-verity --disable-verification\n"
+            "fastboot flash boot_a boot.img\n"
+            "# NOTE: Before using 'adb sideload' to flash system_a, run: fastboot set_active b"
         )
     else:
         slot = res.sys_name.split("_")[-1]
@@ -509,7 +635,7 @@ def write_resize_artifacts(out_dir: str, res: ResizeResult) -> dict[str, str]:
         f.write(res.main_bin)
     with open(paths["backup"], "wb") as f:
         f.write(res.backup_bin)
-    reloc_text = generate_relocate_script(res.moved, res.delta_sectors, res.sys_name)
+    reloc_text = generate_relocate_script(res.moved, res.delta_sectors, res.sys_name, zero_regions=res.zero_regions)
     with open(paths["relocate"], "w", encoding="utf-8", newline="\n") as f:
         f.write(reloc_text)
     with open(paths["commands"], "w", encoding="utf-8", newline="\n") as f:

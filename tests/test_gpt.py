@@ -280,6 +280,54 @@ class TestGptResizer(unittest.TestCase):
         with self.assertRaises(GptError):
             build_resized_tables(head_after_a, 6000, slot="both")
 
+    def test_tiny_b_resize_and_relocate_simulation(self) -> None:
+        raw_main, _ = make_synthetic_xz2c_gpt()
+
+        for target_mib in (6144, 8192, 3648, 4160):
+            with self.subTest(target_mib=target_mib):
+                res = build_resized_tables(raw_main, target_mib, slot="tiny-b")
+                self.assertEqual(res.sys_name, "system_a+tiny_b")
+                self.assertEqual(len(res.zero_regions), 1)
+
+                scale = 256
+                scaled_moved = [
+                    (name, old // scale, new // scale, max(1, cnt // scale))
+                    for name, old, new, cnt in res.moved
+                ]
+                scaled_zero = tuple(
+                    (zn, zs // scale, max(1, zc // scale))
+                    for zn, zs, zc in res.zero_regions
+                )
+                scaled_delta = res.delta_sectors // scale
+                script = generate_relocate_script(
+                    scaled_moved, scaled_delta, res.sys_name, zero_regions=scaled_zero
+                )
+
+                max_old = max(old + cnt for _, old, _, cnt in scaled_moved)
+                max_new = max(new + cnt for _, _, new, cnt in scaled_moved)
+                max_zero = max(zs + zc for _, zs, zc in scaled_zero)
+                total_units = max(max_old, max_new, max_zero) + 16
+                bs = 16
+                disk = bytearray(total_units * bs)
+                originals: dict[str, bytes] = {}
+                for name, old, _, cnt in scaled_moved:
+                    pattern = bytes(((i + len(name)) % 251) + 1 for i in range(cnt * bs))
+                    disk[old * bs : (old + cnt) * bs] = pattern
+                    originals[name] = pattern
+
+                _simulate_relocate_script(script, disk, bs=bs)
+
+                for name, _, new, cnt in scaled_moved:
+                    actual = bytes(disk[new * bs : (new + cnt) * bs])
+                    if name == "fsmetadata":
+                        self.assertEqual(actual, b"\x00" * (cnt * bs))
+                    else:
+                        self.assertEqual(actual, originals[name], f"Data corruption in {name}")
+
+                for zn, zs, zc in scaled_zero:
+                    actual_z = bytes(disk[zs * bs : (zs + zc) * bs])
+                    self.assertEqual(actual_z, b"\x00" * (zc * bs), f"Zero region {zn} not cleared")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -9,89 +9,72 @@
 
 Cross-platform (Windows & macOS) tool to prepare an unlocked Japanese **Sony Xperia XZ2 Compact** (`SO-05K` / `SOV37` / `702SO` / `apollo`) for global custom ROMs and GSIs.
 
-Japanese XZ2 Compact units ship with a `3648 MiB` `system` partition (too small for modern GSIs and custom ROMs like LineageOS 22+) and carrier-locked modem/NV defaults. `xz2c-converter` automates backing up critical partitions, resizing `system_a` or `system_b`, safely relocating shifted partitions, formatting `userdata`, and repairing modem/EFS/IMS settings.
+### What You Need
 
-### 1. Prerequisites
+1. **Unlocked bootloader** (`fastboot getvar unlocked` returns `yes`).
+2. **Custom recovery** (**TWRP** or **Lineage Recovery**).
+   - **Lineage Recovery users:** After booting recovery, enable ADB manually: **Advanced => Enable ADB**.
+3. **Python 3.8+** and **Android `platform-tools` (`adb`)** on `PATH` (or place `platform-tools/` inside this folder).
 
-- **Bootloader unlocked** (`fastboot getvar unlocked` returns `yes`).
-- **Custom recovery booted** (**TWRP** or **Lineage Recovery**) with USB debugging / ADB active.
-  - **Lineage Recovery users:** You must manually enable ADB after booting into recovery: **Advanced => Enable ADB**.
-- **Python 3.8+** installed on Windows or macOS.
-- **Android `platform-tools` (`adb`)** installed and on `PATH` (or set `XZ2C_ADB=/path/to/adb`, or place the `platform-tools/` folder inside this repository).
-- Reliable USB cable (USB 2.0 port recommended).
+### Before You Start (Important)
 
-### 2. Safety Rules (Read Before Starting)
+- **All data on internal storage (`userdata`) will be wiped.** Back up photos and files first.
+- **Keep the backup folder safe** (copy `backups/xz2c_backup_.../` to another drive). It is your only way back if anything goes wrong.
+- **Never skip `relocate.sh`** if running offline/manually — skipping it causes a boot loop. (Option 1 handles this automatically.)
 
-1. **Always back up GPT + EFS (`modemst1`, `modemst2`, `fsg`, `fsc`) to another disk** before modifying partitions. If anything goes wrong, these backups are your only way back.
-2. **Never skip `relocate.sh`** after flashing a resized GPT. Resizing only moves partition boundaries; `relocate.sh` copies the actual data of the ~20–30 shifted partitions to their new LBAs. Skipping it causes an ~8-second boot loop.
-3. **`userdata` is wiped by design.** Back up all photos and personal files before starting.
-4. **Never shrink `system` directly.** Shrinking moves `userdata`'s start backward over preceding partitions. To revert to stock or a smaller layout, use **Rollback GPT** from your backup.
+### Quick Start (3 Steps)
 
-### 3. Quick Start
+1. **Boot Recovery & Connect USB:** Boot into TWRP or Lineage Recovery (**Advanced => Enable ADB**), then plug in USB.
+2. **Run the Tool:**
+   - **Windows:** Double-click `run.bat`
+   - **macOS / Linux:** Run `./run.sh` (or `python3 main.py`)
+3. **Choose `1. Auto Convert` and pick a layout:**
 
-- **Windows:** Double-click `run.bat` (or open Command Prompt and run `py -3 main.py`).
-- **macOS / Linux:** Run `./run.sh` (or `python3 main.py`).
-
-On startup without subcommands, the tool prompts you to choose **English** or **Tiếng Việt** and opens the interactive menu.
-
-### 4. Step-by-Step Guided Conversion (Live Mode)
-
-1. Boot your phone into **TWRP** or **Lineage Recovery** and connect it via USB. If using **Lineage Recovery**, go to **Advanced => Enable ADB** first so `adb` can see the device.
-2. Launch `xz2c-converter` and select **1. Live Guided Conversion**.
-3. Choose the target slot:
-   - `both` (`system_a` + `system_b`, **recommended default**) — Android A/B recoveries (`adb sideload` in Lineage Recovery / TWRP) always flash to the **inactive** slot (for example, `system_b` when slot `a` is active). Resizing **both** slots ensures sideloading, OTA updates, and `fastboot` all work regardless of which slot is active.
-   - `a` (`system_a` only) or `b` (`system_b` only) — only resize a single slot if you specifically intend to flash that slot via `fastboot` or keep the other slot untouched.
-4. Choose the target `system` size (for `both` mode on the 64 GB model, where stock `system_a = 3648 MiB`, `system_b = 3648 MiB`, `userdata` ≈ 50.9 GiB):
-
-   | Target per slot | Total taken from `userdata` | Remaining `userdata` | Best for |
+   | Preset | System size | Free `userdata` | Best for |
    |---|---|---|---|
-   | **`5120` MiB (5 GiB)** | ~2.9 GiB | **~48 GiB** | LineageOS 22 / AOSP 15–16 + MindTheGapps/core GApps (minimal waste) |
-   | **`6144` MiB (6 GiB)** *(sweet spot, default)* | ~4.9 GiB | **~46 GiB** | LineageOS 22 + full GApps, Android 16 ROMs, and most GSIs with headroom |
-   | **`8192` MiB (8 GiB)** | ~8.9 GiB | **~42 GiB** | Heavy OEM-port GSIs (HyperOS / OneUI / etc.) |
+   | **1. Recommended (Default)** | `6144 MiB` (6 GiB) on **both** A & B | ~46 GiB | LineageOS 22 + full GApps, Android 16 ROMs, most GSIs (`adb sideload` & OTA work normally) |
+   | **2. Heavy GSI** | `8192 MiB` (8 GiB) on **both** A & B | ~42 GiB | Large OEM-port GSIs (HyperOS / OneUI / etc.) |
+   | **3. Max Storage (Advanced)** | `6144 MiB` on A + **`64 MiB` tiny B** | ~51 GiB | Maximum storage, **but see warnings below** |
 
-   > **Note:** You don't need `9648` or `16384` on both slots unless you specifically flash massive GSIs (valid custom range: `3648`–`16384` MiB). If you already expanded `system_a` to `9648` or `16384` earlier, `both` will refuse to shrink `system_a` — either run `slot = b` with `6144` (or `5120`), or **Rollback GPT** to stock first and then run `both` with `6144`.
-5. Review the layout summary and type `YES` to confirm. The tool automatically runs:
-   1. **Full Backup & EFS Check:** Dumps `gpt_head.bin`, `gpt_tail.bin`, and critical partitions (`TA`, `persist`, `xflkeystore`, `modemst1`, `modemst2`, `fsg`, `fsc`, `boot`, `vbmeta`, `dtbo`, `modem`, `oem`, etc.) to `backups/xz2c_backup_<timestamp>/` with MD5/SHA256 `manifest.json`. Aborts if EFS is all-zero unless explicitly overridden.
-   2. **GPT Generation:** Computes the new primary/backup GPTs, verifies both CRC32s, and generates an overlap-safe `relocate.sh` (sorted descending by old LBA, using reverse-chunked `dd` if any partition is larger than `delta`).
-   3. **Flash GPT:** Unmounts `sda` partitions, flashes `gpt_main_new.bin` and `gpt_backup_new.bin`, and runs `sync; blockdev --rereadpt /dev/block/sda`.
-   4. **Relocate Data:** Pushes and executes `/tmp/relocate.sh` and verifies `FAIL=0` and `RELOCATE_DONE`.
-   5. **MD5 Verification:** Compares live MD5s of shifted critical partitions (`modemst1`, `modemst2`, `fsg`, `fsc`, `keystore`, `frp`, `misc`) against the pre-resize backup. If any mismatch is detected, it offers immediate GPT rollback.
-   6. **Format `userdata`:** Formats `userdata` as `ext4` (`mke2fs -t ext4 -F -F`, never `make_f2fs`).
-6. Reboot to **fastboot** (`adb reboot bootloader`) and flash `vbmeta` with verity/verification disabled before booting or flashing your global ROM/GSI:
+   Type `YES` to confirm. The tool automatically backs up your GPT & EFS, resizes partitions, moves shifted data, verifies checksums, and formats `userdata`.
+
+   > **⚠️ Warning for Preset 3 (Max Storage / `tiny-b`):**
+   > - **In-OS OTA updates will NOT work.**
+   > - **Every time you want to `adb sideload` a ROM into `system_a`**, you must first run `fastboot set_active b`, boot recovery on slot B, and then sideload (which flashes inactive `system_a`).
+   > - Because `system_b` is shrunk, rolling back requires restoring your GPT backup.
+
+   > **Already expanded `system_a` earlier?** If `system_a` is already `9648` or `16384` MiB, `both` will refuse to shrink it. Either choose **Custom → `b`** (`6144 MiB`), or use **6. Restore Backup** to roll back GPT to stock first.
+
+4. **Flash Your ROM:** Reboot to fastboot (`adb reboot bootloader`) and flash `vbmeta` with verity/verification disabled before booting:
    ```bash
    fastboot flash vbmeta_a vbmeta.img --disable-verity --disable-verification
+   fastboot flash vbmeta_b vbmeta.img --disable-verity --disable-verification
    fastboot flash boot_a boot.img
    ```
-   *(Replace `_a` with `_b` if you resized `system_b`.)*
+   Then flash or `adb sideload` your custom ROM / GSI as usual.
 
-### 5. Offline Mode
+### Other Menu Options
 
-If you already dumped `gpt_head.bin` manually and only want to generate the files without connecting the phone:
-- Select **4. Offline GPT Resize** in the menu (or use `resize-offline`).
-- Outputs `gpt_main_new.bin`, `gpt_backup_new.bin`, `relocate.sh`, and `flash_commands.txt` to your chosen output folder.
+- **2. Check Phone & Partition Sizes:** Read-only check of device model, active slot, and current partition sizes.
+- **3. Backup Only:** Saves `gpt_head.bin`, `gpt_tail.bin`, and critical partitions (`TA`, `persist`, `modemst1/2`, `fsg`, `fsc`, `boot`, `modem`, `oem`, etc.) with checksums and an all-zero EFS check.
+- **4. Offline GPT Generator:** Generates `gpt_main_new.bin`, `gpt_backup_new.bin`, `relocate.sh`, and `flash_commands.txt` from a local `gpt_head.bin` without connecting the phone.
+- **5. Fix Modem / EFS / VoLTE:**
+  - **Diagnose:** Checks EFS health, `pstore` kernel panic logs, and `oem` config.
+  - **Restore EFS:** Atomically restores `modemst1`, `modemst2`, `fsg` (and `fsc`) from backup.
+  - **Rebuild EFS:** Backs up first, then clears `modemst1`/`modemst2`/`fsg` so the modem resets carrier NV lock and enables `autoselect` for global SIMs (IMEI in `TA` is preserved).
+  - **Patch OEM `cust.prop`:** Adds IMS/VoLTE override properties to `oem_a` or `oem_b`.
+- **6. Restore Backup (Rollback):** Restores `gpt_head.bin`/`gpt_tail.bin` and/or EFS from a backup folder.
 
-### 6. Modem & EFS Repair
-
-Select **5. Modem & EFS Repair / Diagnostics** for:
-1. **Diagnose Modem, EFS, pstore, and OEM config (read-only):** Checks `modemst1`/`modemst2`/`fsg`/`fsc` MD5s for all-zero corruption, scans `/sys/fs/pstore/console-ramoops-0` for modem/AVB kernel panics, and inspects `oem` `modem.conf` and `cust.prop`.
-2. **Restore EFS from Backup:** Atomically restores `modemst1`, `modemst2`, and `fsg` (plus `fsc` if present) with read-back MD5 verification. Refuses partial or all-zero backups.
-3. **Rebuild EFS (Clear Carrier NV Lock):** Takes a fresh backup first, then atomically zeroes `modemst1`, `modemst2`, and `fsg`. On next boot, the modem rebuilds EFS from scratch and runs carrier `autoselect` for global SIMs while preserving your IMEI (stored in `TA`).
-4. **Patch OEM `cust.prop`:** Mounts `oem_a` or `oem_b` and idempotently appends the four `persist.dbg.*` IMS/VoLTE override properties.
-
-### 7. Rollback / Recovery
-
-Select **6. Rollback GPT / EFS from Backup** (or use `rollback`) and provide your `backups/xz2c_backup_<timestamp>/` folder to restore `gpt_head.bin` + `gpt_tail.bin` and/or EFS partitions.
-
-### 8. CLI Subcommands Reference
+### CLI Reference
 
 ```bash
 python3 main.py --lang en inspect
 python3 main.py --lang en backup [--out-dir DIR]
 python3 main.py --lang en resize-live --slot both --system-mib 6144
+python3 main.py --lang en resize-live --slot tiny-b --system-mib 6144
 python3 main.py --lang en resize-offline --main gpt_head.bin --slot both --system-mib 6144 --out-dir gpt_out
 python3 main.py --lang en rollback --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS --target gpt
 python3 main.py --lang en modem diagnose [--slot a]
-python3 main.py --lang en modem restore-efs --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS
 python3 main.py --lang en modem rebuild-efs
 python3 main.py --lang en modem patch-oem --slot a
 ```
@@ -101,91 +84,74 @@ python3 main.py --lang en modem patch-oem --slot a
 <a id="tiếng-việt"></a>
 ## Tiếng Việt
 
-Công cụ Windows & macOS giúp chuẩn bị **Sony Xperia XZ2 Compact** bản Nhật (`SO-05K` / `SOV37` / `702SO` / `apollo`) đã mở khóa bootloader để cài các bản ROM quốc tế và GSI.
+Công cụ đa nền tảng (Windows & macOS) giúp chuẩn bị **Sony Xperia XZ2 Compact** bản Nhật (`SO-05K` / `SOV37` / `702SO` / `apollo`) đã mở khóa bootloader để cài các bản ROM quốc tế và GSI.
 
-Các máy XZ2 Compact Nhật mặc định chỉ có phân vùng `system` `3648 MiB` (quá nhỏ cho GSI hiện đại và ROM như LineageOS 22+) và bị khóa cấu hình modem/NV theo nhà mạng Nhật. `xz2c-converter` tự động sao lưu các phân vùng quan trọng, mở rộng `system_a` hoặc `system_b`, di chuyển dữ liệu các phân vùng bị đẩy lùi một cách an toàn, format `userdata` và sửa lỗi modem/EFS/IMS.
+### Bạn Cần Chuẩn Bị
 
-### 1. Yêu cầu trước khi thực hiện
+1. **Đã mở khóa Bootloader** (`fastboot getvar unlocked` trả về `yes`).
+2. **Đã cài Recovery** (**TWRP** hoặc **Lineage Recovery**).
+   - **Người dùng Lineage Recovery:** Sau khi vào recovery, phải tự bật ADB: **Advanced => Enable ADB**.
+3. Đã cài **Python 3.8+** và **Android `platform-tools` (`adb`)** trong `PATH` (hoặc chép thư mục `platform-tools/` vào cùng thư mục với công cụ).
 
-- **Đã mở khóa Bootloader** (`fastboot getvar unlocked` trả về `yes`).
-- **Đã vào Recovery** (**TWRP** hoặc **Lineage Recovery**) và kết nối được `adb`.
-  - **Người dùng Lineage Recovery:** Sau khi vào recovery, bạn phải tự bật ADB thủ công: **Advanced => Enable ADB**.
-- Đã cài **Python 3.8+** trên Windows hoặc macOS.
-- Đã cài **Android `platform-tools` (`adb`)** trong `PATH` (hoặc đặt biến môi trường `XZ2C_ADB=/duong/dan/adb`, hoặc chép thư mục `platform-tools/` vào thư mục repo này).
-- Cáp USB tốt (khuyên dùng cổng USB 2.0).
+### Lưu Ý Quan Trọng
 
-### 2. Quy tắc an toàn (Đọc kỹ trước khi làm)
+- **Toàn bộ dữ liệu bộ nhớ trong (`userdata`) sẽ bị xóa.** Hãy sao lưu ảnh và dữ liệu cá nhân trước.
+- **Giữ kỹ thư mục sao lưu** (chép `backups/xz2c_backup_.../` sang ổ đĩa khác). Đây là đường lui duy nhất nếu có sự cố.
+- **Không bao giờ bỏ qua `relocate.sh`** nếu làm thủ công — bỏ qua sẽ gây treo logo/khởi động lại liên tục. (Chế độ **1. Chuyển đổi Tự động** đã làm sẵn bước này.)
 
-1. **Luôn sao lưu GPT + EFS (`modemst1`, `modemst2`, `fsg`, `fsc`) sang ổ đĩa khác** trước khi sửa phân vùng. Đây là đường lui duy nhất nếu xảy ra sự cố.
-2. **Tuyệt đối không bỏ qua `relocate.sh`** sau khi ghi bảng GPT mới. Sửa GPT chỉ đổi ranh giới phân vùng; `relocate.sh` mới là bước chép dữ liệu của ~20–30 phân vùng phía sau sang vị trí LBA mới. Bỏ qua bước này máy sẽ bị treo logo / khởi động lại mỗi ~8 giây.
-3. **`userdata` sẽ bị xóa sạch.** Hãy sao lưu ảnh và dữ liệu cá nhân trước khi bắt đầu.
-4. **Không thu nhỏ `system` trực tiếp.** Thu nhỏ sẽ làm điểm đầu `userdata` ghi đè ngược lên các phân vùng phía trước. Để quay về kích thước cũ, hãy dùng tính năng **Rollback GPT** từ bản sao lưu.
+### Bắt Đầu Nhanh (3 Bước)
 
-### 3. Bắt đầu nhanh
+1. **Vào Recovery & Cắm Cáp:** Khởi động vào TWRP hoặc Lineage Recovery (**Advanced => Enable ADB**), sau đó cắm cáp USB.
+2. **Chạy Công Cụ:**
+   - **Windows:** Nhấp đúp `run.bat`
+   - **macOS / Linux:** Chạy `./run.sh` (hoặc `python3 main.py`)
+3. **Chọn `1. Chuyển đổi Tự động` và chọn cấu hình:**
 
-- **Windows:** Nhấp đúp `run.bat` (hoặc mở Command Prompt và chạy `py -3 main.py`).
-- **macOS / Linux:** Chạy `./run.sh` (hoặc `python3 main.py`).
-
-Khi mở không kèm tham số, công cụ sẽ hỏi chọn ngôn ngữ (**English** hoặc **Tiếng Việt**) và hiện menu tương tác.
-
-### 4. Hướng dẫn chuyển đổi trực tiếp từng bước (Live Mode)
-
-1. Khởi động điện thoại vào **TWRP** hoặc **Lineage Recovery** và cắm cáp USB. Nếu dùng **Lineage Recovery**, hãy vào **Advanced => Enable ADB** trước để `adb` nhận diện được thiết bị.
-2. Mở `xz2c-converter` và chọn **1. Chuyển đổi Trực tiếp**.
-3. Chọn slot mục tiêu:
-   - `both` (`system_a` + `system_b`, **khuyên dùng / mặc định**) — Recovery A/B (`adb sideload` trong Lineage Recovery / TWRP) luôn flash vào slot **dự phòng / không hoạt động** (ví dụ: đang ở slot `a` thì sideload sẽ ghi vào `system_b`). Mở rộng **cả hai** slot giúp `adb sideload`, OTA và `fastboot` đều hoạt động bình thường.
-   - `a` (chỉ `system_a`) hoặc `b` (chỉ `system_b`) — chỉ chọn nếu bạn chủ đích flash trực tiếp vào slot đó qua `fastboot` hoặc muốn giữ nguyên slot còn lại.
-4. Chọn dung lượng `system` mục tiêu (cho chế độ `both` trên bản 64 GB, mặc định `system_a = 3648 MiB`, `system_b = 3648 MiB`, `userdata` ≈ 50.9 GiB):
-
-   | Dung lượng mỗi slot | Tổng trừ từ `userdata` | `userdata` còn lại | Phù hợp cho |
+   | Cấu hình | Dung lượng `system` | `userdata` còn trống | Phù hợp cho |
    |---|---|---|---|
-   | **`5120` MiB (5 GiB)** | ~2.9 GiB | **~48 GiB** | LineageOS 22 / AOSP 15–16 + MindTheGapps/GApps gọn (tiết kiệm nhất) |
-   | **`6144` MiB (6 GiB)** *(tối ưu, mặc định)* | ~4.9 GiB | **~46 GiB** | LineageOS 22 + full GApps, ROM Android 16 và hầu hết GSI |
-   | **`8192` MiB (8 GiB)** | ~8.9 GiB | **~42 GiB** | Các GSI port từ ROM hãng nặng (HyperOS / OneUI / v.v.) |
+   | **1. Khuyên dùng (Mặc định)** | `6144 MiB` (6 GiB) cho **cả A & B** | ~46 GiB | LineageOS 22 + full GApps, ROM Android 16, hầu hết GSI (`adb sideload` & OTA bình thường) |
+   | **2. GSI nặng** | `8192 MiB` (8 GiB) cho **cả A & B** | ~42 GiB | Các GSI port từ ROM hãng nặng (HyperOS / OneUI / v.v.) |
+   | **3. Tối đa bộ nhớ (Nâng cao)** | `6144 MiB` cho A + **thu nhỏ B còn `64 MiB`** | ~51 GiB | Tiết kiệm tối đa bộ nhớ, **nhưng xem cảnh báo bên dưới** |
 
-   > **Lưu ý:** Bạn không cần đặt `9648` hay `16384` cho cả 2 slot trừ khi flash GSI cực lớn (dải tùy chỉnh hợp lệ: `3648`–`16384` MiB). Nếu trước đó bạn đã lỡ mở rộng `system_a` lên `9648` hoặc `16384`, chế độ `both` sẽ từ chối thu nhỏ `system_a` — hãy chọn `slot = b` với `6144` (hoặc `5120`), hoặc **Rollback GPT** về gốc rồi chạy `both` với `6144`.
-5. Kiểm tra bảng tóm tắt và gõ `CO` để xác nhận. Công cụ sẽ tự động thực hiện lần lượt:
-   1. **Sao lưu & Kiểm tra EFS:** Dump `gpt_head.bin`, `gpt_tail.bin` và các phân vùng quan trọng (`TA`, `persist`, `xflkeystore`, `modemst1`, `modemst2`, `fsg`, `fsc`, `boot`, `vbmeta`, `dtbo`, `modem`, `oem`, v.v.) vào `backups/xz2c_backup_<timestamp>/` kèm `manifest.json` (MD5/SHA256). Tự động dừng nếu phát hiện EFS bị trắng toàn số 0 (trừ khi bạn xác nhận ghi đè).
-   2. **Tạo bảng GPT mới:** Tính toán GPT chính/dự phòng, tự kiểm tra CRC32 và tạo `relocate.sh` an toàn (sắp xếp theo LBA cũ giảm dần, tự chia nhỏ `dd` ngược nếu có phân vùng lớn hơn `delta`).
-   3. **Ghi GPT mới:** Unmount các phân vùng `sda`, ghi `gpt_main_new.bin` và `gpt_backup_new.bin`, chạy `sync; blockdev --rereadpt /dev/block/sda`.
-   4. **Di chuyển dữ liệu:** Đẩy và chạy `/tmp/relocate.sh`, kiểm tra kết quả phải có `FAIL=0` và `RELOCATE_DONE`.
-   5. **Đối chiếu MD5:** So sánh MD5 trực tiếp trên máy của các phân vùng quan trọng bị dịch chuyển (`modemst1`, `modemst2`, `fsg`, `fsc`, `keystore`, `frp`, `misc`) với bản sao lưu. Nếu sai lệch, công cụ sẽ đề nghị Rollback GPT ngay lập tức.
-   6. **Format `userdata`:** Format `userdata` sang `ext4` (`mke2fs -t ext4 -F -F`, tuyệt đối không dùng `make_f2fs`).
-6. Khởi động lại vào **fastboot** (`adb reboot bootloader`) và flash `vbmeta` kèm cờ tắt verity/verification trước khi boot hoặc flash ROM quốc tế / GSI:
+   Gõ `CO` để xác nhận. Công cụ sẽ tự động sao lưu GPT & EFS, chia lại phân vùng, di chuyển dữ liệu, kiểm tra MD5 và format `userdata`.
+
+   > **⚠️ Cảnh báo cho Cấu hình 3 (Tối đa bộ nhớ / `tiny-b`):**
+   > - **Cập nhật OTA trong Android sẽ KHÔNG hoạt động.**
+   > - **Mỗi lần muốn dùng `adb sideload` để flash ROM vào `system_a`**, bạn bắt buộc phải chạy `fastboot set_active b` trước, vào recovery ở slot B rồi mới sideload (khi đó sideload sẽ flash vào `system_a`).
+   > - Vì `system_b` bị thu nhỏ, nếu muốn quay lại như cũ phải dùng bản sao lưu GPT để khôi phục.
+
+   > **Nếu trước đó bạn đã mở rộng `system_a` rồi?** Nếu `system_a` đã là `9648` hoặc `16384` MiB, chế độ `both` sẽ từ chối thu nhỏ lại. Hãy chọn **Tùy chỉnh → `b`** (`6144 MiB`), hoặc dùng mục **6. Khôi phục Bản sao lưu** để đưa GPT về gốc trước.
+
+4. **Flash ROM:** Khởi động lại vào fastboot (`adb reboot bootloader`) và flash `vbmeta` kèm cờ tắt verity/verification trước khi boot:
    ```bash
    fastboot flash vbmeta_a vbmeta.img --disable-verity --disable-verification
+   fastboot flash vbmeta_b vbmeta.img --disable-verity --disable-verification
    fastboot flash boot_a boot.img
    ```
-   *(Thay `_a` bằng `_b` nếu bạn mở rộng `system_b`.)*
+   Sau đó flash hoặc `adb sideload` ROM quốc tế / GSI như bình thường.
 
-### 5. Chế độ Offline
+### Các Tính Năng Khác Trong Menu
 
-Nếu bạn đã dump sẵn `gpt_head.bin` và chỉ muốn tạo file mà không cần cắm điện thoại:
-- Chọn **4. Tạo bảng GPT Offline** trong menu (hoặc dùng lệnh `resize-offline`).
-- Công cụ xuất ra `gpt_main_new.bin`, `gpt_backup_new.bin`, `relocate.sh` và `flash_commands.txt` trong thư mục bạn chọn.
+- **2. Kiểm tra Điện thoại & Phân vùng:** Chỉ đọc, kiểm tra tên máy, slot đang chạy và kích thước các phân vùng.
+- **3. Chỉ Sao lưu:** Sao lưu `gpt_head.bin`, `gpt_tail.bin` và các phân vùng quan trọng (`TA`, `persist`, `modemst1/2`, `fsg`, `fsc`, `boot`, `modem`, `oem`, v.v.) kèm checksum và kiểm tra lỗi EFS trắng toàn số 0.
+- **4. Tạo GPT Offline:** Tạo sẵn `gpt_main_new.bin`, `gpt_backup_new.bin`, `relocate.sh` và `flash_commands.txt` từ file `gpt_head.bin` mà không cần cắm máy.
+- **5. Sửa lỗi Modem / EFS / VoLTE:**
+  - **Chẩn đoán:** Kiểm tra EFS, log `pstore` kernel panic và cấu hình `oem`.
+  - **Khôi phục EFS:** Ghi lại đồng bộ `modemst1`, `modemst2`, `fsg` (và `fsc`) từ bản sao lưu.
+  - **Xây dựng lại EFS:** Sao lưu trước, rồi xóa `modemst1`/`modemst2`/`fsg` để modem xóa khóa NV nhà mạng Nhật và chạy `autoselect` cho SIM quốc tế (IMEI trong `TA` vẫn được giữ nguyên).
+  - **Vá OEM `cust.prop`:** Thêm các dòng bật IMS/VoLTE vào `oem_a` hoặc `oem_b`.
+- **6. Khôi phục Bản sao lưu (Rollback):** Ghi lại `gpt_head.bin`/`gpt_tail.bin` và/hoặc EFS từ thư mục sao lưu.
 
-### 6. Kiểm tra & Sửa lỗi Modem / EFS
-
-Chọn **5. Kiểm tra & Sửa lỗi Modem / EFS** để sử dụng:
-1. **Chẩn đoán Modem, EFS, pstore và OEM (chỉ đọc):** Kiểm tra MD5 của `modemst1`/`modemst2`/`fsg`/`fsc` xem có bị trắng toàn số 0 không, đọc `/sys/fs/pstore/console-ramoops-0` tìm lỗi kernel panic liên quan modem/AVB, và xem `modem.conf` / `cust.prop` trên `oem`.
-2. **Khôi phục EFS từ bản sao lưu:** Ghi đồng bộ `modemst1`, `modemst2`, `fsg` (và `fsc` nếu có) kèm kiểm tra lại MD5. Từ chối ghi nếu thiếu file hoặc file bị trắng toàn số 0.
-3. **Xây dựng lại EFS (Xóa khóa NV nhà mạng Nhật):** Tự động sao lưu trước, sau đó xóa đồng bộ `modemst1`, `modemst2`, `fsg`. Khi khởi động lại, modem sẽ tự tạo lại EFS và chạy `autoselect` cho SIM quốc tế (IMEI trong `TA` vẫn được giữ nguyên).
-4. **Vá OEM `cust.prop`:** Mount `oem_a` hoặc `oem_b` và thêm 4 thuộc tính `persist.dbg.*` để bật IMS/VoLTE.
-
-### 7. Khôi phục / Rollback
-
-Chọn **6. Khôi phục GPT / EFS từ Bản sao lưu** (hoặc dùng lệnh `rollback`) và nhập đường dẫn thư mục `backups/xz2c_backup_<timestamp>/` để ghi lại `gpt_head.bin` + `gpt_tail.bin` và/hoặc các phân vùng EFS.
-
-### 8. Tham khảo lệnh CLI
+### Tham Khảo Lệnh CLI
 
 ```bash
 python3 main.py --lang vi inspect
 python3 main.py --lang vi backup [--out-dir DIR]
 python3 main.py --lang vi resize-live --slot both --system-mib 6144
+python3 main.py --lang vi resize-live --slot tiny-b --system-mib 6144
 python3 main.py --lang vi resize-offline --main gpt_head.bin --slot both --system-mib 6144 --out-dir gpt_out
 python3 main.py --lang vi rollback --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS --target gpt
 python3 main.py --lang vi modem diagnose [--slot a]
-python3 main.py --lang vi modem restore-efs --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS
 python3 main.py --lang vi modem rebuild-efs
 python3 main.py --lang vi modem patch-oem --slot a
 ```
