@@ -224,6 +224,62 @@ class TestGptResizer(unittest.TestCase):
                     else:
                         self.assertEqual(actual, originals[name], f"Data corruption in {name}")
 
+    def test_both_slots_resize_and_relocate_simulation(self) -> None:
+        raw_main, _ = make_synthetic_xz2c_gpt()
+
+        for target_mib, expect_disjoint in ((9648, True), (16384, True), (4160, False)):
+            with self.subTest(target_mib=target_mib):
+                res = build_resized_tables(raw_main, target_mib, slot="both")
+                self.assertEqual(res.sys_name, "system_a+b")
+                self.assertEqual(res.is_disjoint, expect_disjoint)
+                moved_names = [m[0] for m in res.moved]
+                self.assertIn("system_b", moved_names)
+                self.assertIn("oem_a", moved_names)
+                self.assertIn("vendor_b", moved_names)
+
+                scale = 256
+                scaled_moved = [
+                    (name, old // scale, new // scale, max(1, cnt // scale))
+                    for name, old, new, cnt in res.moved
+                ]
+                scaled_delta = res.delta_sectors // scale
+                script = generate_relocate_script(scaled_moved, scaled_delta, res.sys_name)
+
+                total_units = max(new + cnt for _, _, new, cnt in scaled_moved) + 16
+                bs = 16
+                disk = bytearray(total_units * bs)
+                originals: dict[str, bytes] = {}
+                for name, old, _, cnt in scaled_moved:
+                    pattern = bytes(((i + len(name)) % 251) + 1 for i in range(cnt * bs))
+                    disk[old * bs : (old + cnt) * bs] = pattern
+                    originals[name] = pattern
+
+                _simulate_relocate_script(script, disk, bs=bs)
+
+                for name, _, new, cnt in scaled_moved:
+                    actual = bytes(disk[new * bs : (new + cnt) * bs])
+                    if name == "fsmetadata":
+                        self.assertEqual(actual, b"\x00" * (cnt * bs))
+                    else:
+                        self.assertEqual(actual, originals[name], f"Data corruption in {name}")
+
+    def test_both_slots_when_a_already_expanded_and_shrink_refused(self) -> None:
+        raw_main, _ = make_synthetic_xz2c_gpt()
+        # First expand only system_a to 9648 MiB
+        only_a = build_resized_tables(raw_main, 9648, slot="a")
+        head_after_a = only_a.main_bin.ljust(34 * SECTOR_SIZE, b"\x00")
+
+        # Now run slot="both" to 9648 MiB: should expand only system_b cleanly
+        res_both = build_resized_tables(head_after_a, 9648, slot="both")
+        self.assertEqual(res_both.sys_name, "system_a+b")
+        moved_names = [m[0] for m in res_both.moved]
+        self.assertNotIn("system_b", moved_names)
+        self.assertIn("vendor_b", moved_names)
+
+        # Trying to target 6000 MiB when system_a is already 9648 MiB must refuse shrinking
+        with self.assertRaises(GptError):
+            build_resized_tables(head_after_a, 6000, slot="both")
+
 
 if __name__ == "__main__":
     unittest.main()

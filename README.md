@@ -39,8 +39,8 @@ On startup without subcommands, the tool prompts you to choose **English** or **
 1. Boot your phone into **TWRP** or **Lineage Recovery** and connect it via USB. If using **Lineage Recovery**, go to **Advanced => Enable ADB** first so `adb` can see the device.
 2. Launch `xz2c-converter` and select **1. Live Guided Conversion**.
 3. Choose the target slot:
-   - `a` (`system_a`, default for daily use)
-   - `b` (`system_b`, useful for dual-boot / secondary ROM)
+   - `both` (`system_a` + `system_b`, **recommended default**) — Android A/B recoveries (`adb sideload` in Lineage Recovery / TWRP) always flash to the **inactive** slot (for example, `system_b` when slot `a` is active). Resizing **both** slots ensures sideloading, OTA updates, and `fastboot` all work regardless of which slot is active.
+   - `a` (`system_a` only) or `b` (`system_b` only) — only resize a single slot if you specifically intend to flash that slot via `fastboot` or keep the other slot untouched.
 4. Choose the target `system` size:
    - `9648 MiB` — standard size for most GSIs
    - `16384 MiB` — recommended for LineageOS 22+ and large GSIs
@@ -82,8 +82,8 @@ Select **6. Rollback GPT / EFS from Backup** (or use `rollback`) and provide you
 ```bash
 python3 main.py --lang en inspect
 python3 main.py --lang en backup [--out-dir DIR]
-python3 main.py --lang en resize-live --slot a --system-mib 16384
-python3 main.py --lang en resize-offline --main gpt_head.bin --slot a --system-mib 9648 --out-dir gpt_out
+python3 main.py --lang en resize-live --slot both --system-mib 16384
+python3 main.py --lang en resize-offline --main gpt_head.bin --slot both --system-mib 9648 --out-dir gpt_out
 python3 main.py --lang en rollback --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS --target gpt
 python3 main.py --lang en modem diagnose [--slot a]
 python3 main.py --lang en modem restore-efs --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS
@@ -128,8 +128,8 @@ Khi mở không kèm tham số, công cụ sẽ hỏi chọn ngôn ngữ (**Engl
 1. Khởi động điện thoại vào **TWRP** hoặc **Lineage Recovery** và cắm cáp USB. Nếu dùng **Lineage Recovery**, hãy vào **Advanced => Enable ADB** trước để `adb` nhận diện được thiết bị.
 2. Mở `xz2c-converter` và chọn **1. Chuyển đổi Trực tiếp**.
 3. Chọn slot mục tiêu:
-   - `a` (`system_a`, mặc định cho hệ thống chính)
-   - `b` (`system_b`, dùng khi chạy song song 2 ROM)
+   - `both` (`system_a` + `system_b`, **khuyên dùng / mặc định**) — Recovery A/B (`adb sideload` trong Lineage Recovery / TWRP) luôn flash vào slot **dự phòng / không hoạt động** (ví dụ: đang ở slot `a` thì sideload sẽ ghi vào `system_b`). Mở rộng **cả hai** slot giúp `adb sideload`, OTA và `fastboot` đều hoạt động bình thường.
+   - `a` (chỉ `system_a`) hoặc `b` (chỉ `system_b`) — chỉ chọn nếu bạn chủ đích flash trực tiếp vào slot đó qua `fastboot` hoặc muốn giữ nguyên slot còn lại.
 4. Chọn dung lượng `system` mục tiêu:
    - `9648 MiB` — mức chuẩn cho hầu hết GSI
    - `16384 MiB` — khuyên dùng cho LineageOS 22+ và các GSI dung lượng lớn
@@ -171,8 +171,8 @@ Chọn **6. Khôi phục GPT / EFS từ Bản sao lưu** (hoặc dùng lệnh `r
 ```bash
 python3 main.py --lang vi inspect
 python3 main.py --lang vi backup [--out-dir DIR]
-python3 main.py --lang vi resize-live --slot a --system-mib 16384
-python3 main.py --lang vi resize-offline --main gpt_head.bin --slot a --system-mib 9648 --out-dir gpt_out
+python3 main.py --lang vi resize-live --slot both --system-mib 16384
+python3 main.py --lang vi resize-offline --main gpt_head.bin --slot both --system-mib 9648 --out-dir gpt_out
 python3 main.py --lang vi rollback --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS --target gpt
 python3 main.py --lang vi modem diagnose [--slot a]
 python3 main.py --lang vi modem restore-efs --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS

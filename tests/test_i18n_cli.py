@@ -41,7 +41,7 @@ class TestI18nAndCli(unittest.TestCase):
                 f.write(raw_main)
 
             rc = cli_main(
-                ["--lang", "vi", "resize-offline", "--main", head, "--slot", "a", "--system-mib", "9648", "--out-dir", out_dir]
+                ["--lang", "vi", "resize-offline", "--main", head, "--system-mib", "9648", "--out-dir", out_dir]
             )
             self.assertEqual(rc, 0)
             for fname in ("gpt_main_new.bin", "gpt_backup_new.bin", "relocate.sh", "flash_commands.txt"):

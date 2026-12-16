@@ -35,6 +35,9 @@ def is_known_xz2c(dev_info: DeviceInfo) -> bool:
 def inspect_live_device(adb: AdbClient, dev_info: DeviceInfo, tr: Translator, printer=print) -> None:
     """Print device info, sda geometry, and current GPT layout (read-only)."""
     printer(tr.t("device_info", model=dev_info.model, device=dev_info.device, product=dev_info.product))
+    if dev_info.active_slot:
+        inactive = "b" if dev_info.active_slot == "a" else "a"
+        printer(tr.t("device_active_slot", active=dev_info.active_slot, inactive=inactive))
     sda_bytes = adb.get_block_size("/dev/block/sda")
     sda_sectors = sda_bytes // SECTOR_SIZE
     printer(tr.t("backup_sda_geom", bytes=sda_bytes, sectors=sda_sectors))
@@ -98,6 +101,10 @@ def resize_live(
     """Execute full guided live conversion in recovery."""
     tr = tr or Translator("en")
     token = tr.t("confirm_token")
+
+    if dev_info.active_slot and slot == dev_info.active_slot:
+        inactive = "b" if slot == "a" else "a"
+        printer(tr.t("warn_prefix", msg=tr.t("live_warn_active_only", active=slot, inactive=inactive)))
 
     printer(tr.t("live_step_backup"))
     bres: BackupResult = run_full_backup(adb, dev_info, out_dir=backup_dir, tr=tr, printer=printer)
@@ -175,8 +182,15 @@ def resize_live(
     printer(tr.t("live_step_userdata"))
     ud_dev = adb.part_path("userdata")
     adb.shell(f"mke2fs -t ext4 -F -F {shlex.quote(ud_dev)}")
-    sys_bytes = adb.get_block_size(adb.part_path(res.sys_name))
-    printer(tr.t("ok_prefix", msg=f"{res.sys_name} = {sys_bytes // 1048576} MiB"))
-    printer(tr.t("live_complete"))
-    printer(tr.t("live_next_fastboot", slot=slot))
+    if slot == "both":
+        sa_bytes = adb.get_block_size(adb.part_path("system_a"))
+        sb_bytes = adb.get_block_size(adb.part_path("system_b"))
+        printer(tr.t("ok_prefix", msg=f"system_a = {sa_bytes // 1048576} MiB, system_b = {sb_bytes // 1048576} MiB"))
+        printer(tr.t("live_complete"))
+        printer(tr.t("live_next_fastboot_both", active=dev_info.active_slot or "a"))
+    else:
+        sys_bytes = adb.get_block_size(adb.part_path(res.sys_name))
+        printer(tr.t("ok_prefix", msg=f"{res.sys_name} = {sys_bytes // 1048576} MiB"))
+        printer(tr.t("live_complete"))
+        printer(tr.t("live_next_fastboot", slot=slot))
     return res

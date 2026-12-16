@@ -185,18 +185,18 @@ class ResizeResult:
 def build_resized_tables(
     raw_main: bytes,
     target_mib: int,
-    slot: str = "a",
+    slot: str = "both",
     disk_sectors: int | None = None,
     tr: Translator | None = None,
 ) -> ResizeResult:
-    """Validate GPT, enlarge system_<slot>, shift intermediate partitions, and recompute CRCs."""
+    """Validate GPT, enlarge system_<slot> (or both A/B), shift intermediate partitions, and recompute CRCs."""
     tr = tr or Translator("en")
-    if slot not in ("a", "b"):
+    if slot not in ("a", "b", "both"):
         raise GptError(tr.t("invalid_slot"))
 
     g = GptTable(raw_main, 0, "main", tr=tr)
     hok, aok = g.check()
-    sys_name = f"system_{slot}"
+    sys_name = "system_a+b" if slot == "both" else f"system_{slot}"
     lines = [tr.t("gpt_crc_status", hcrc="OK" if hok else "BAD", acrc="OK" if aok else "BAD")]
 
     parts = g.entries()
@@ -210,51 +210,112 @@ def build_resized_tables(
         raise GptError(tr.t("gpt_crc_failed"))
     if disk_sectors is not None and g.backup != disk_sectors - 1:
         raise GptError(tr.t("gpt_disk_mismatch", backup_lba=g.backup, disk_sectors=disk_sectors))
-    if sys_name not in idx or "userdata" not in idx:
-        raise GptError(tr.t("gpt_missing_parts", sys_name=sys_name))
 
-    sx = idx[sys_name]
-    ud = idx["userdata"]
-    if sx["start"] > ud["start"]:
-        raise GptError(tr.t("gpt_bad_order", sys_name=sys_name))
-
-    cur_sectors = sx["end"] - sx["start"] + 1
-    cur_mib = sectors_to_mib(cur_sectors)
-    delta = target_mib * SECTORS_PER_MIB - cur_sectors
-
-    if delta == 0:
-        raise GptError(tr.t("gpt_same_size", target=target_mib, current=cur_mib))
-    if delta < 0:
-        raise GptError(tr.t("gpt_no_shrink"))
-
-    sx_new = dict(sx)
-    sx_new["end"] = sx["end"] + delta
-
+    target_sectors = target_mib * SECTORS_PER_MIB
     moved: list[dict] = []
-    for p in parts:
-        if p["start"] > sx["end"] and p["end"] < ud["start"]:
-            q = dict(p)
-            q["start"] = p["start"] + delta
-            q["end"] = p["end"] + delta
-            moved.append(q)
-
-    if not moved:
-        raise GptError(tr.t("gpt_no_moved", sys_name=sys_name))
-
-    ud_new = dict(ud)
-    ud_new["start"] = ud["start"] + delta
-
-    moved_by_num = {m["num"]: m for m in moved}
     new_parts: list[dict] = []
-    for p in parts:
-        if p["name"] == sys_name:
-            new_parts.append(sx_new)
-        elif p["name"] == "userdata":
-            new_parts.append(ud_new)
-        elif p["num"] in moved_by_num:
-            new_parts.append(moved_by_num[p["num"]])
-        else:
-            new_parts.append(p)
+
+    if slot == "both":
+        if "system_a" not in idx or "system_b" not in idx or "userdata" not in idx:
+            raise GptError(tr.t("gpt_missing_parts", sys_name="system_a / system_b"))
+        sa = idx["system_a"]
+        sb = idx["system_b"]
+        ud = idx["userdata"]
+        if not (sa["end"] < sb["start"] and sb["end"] < ud["start"]):
+            raise GptError(tr.t("gpt_bad_order", sys_name="system_a / system_b"))
+
+        cur_a_sectors = sa["end"] - sa["start"] + 1
+        cur_b_sectors = sb["end"] - sb["start"] + 1
+        cur_mib = min(sectors_to_mib(cur_a_sectors), sectors_to_mib(cur_b_sectors))
+        delta_a = target_sectors - cur_a_sectors
+        delta_b = target_sectors - cur_b_sectors
+        if delta_a < 0 or delta_b < 0:
+            raise GptError(tr.t("gpt_no_shrink"))
+        if delta_a == 0 and delta_b == 0:
+            raise GptError(tr.t("gpt_same_size", target=target_mib, current=target_mib))
+
+        delta = delta_a + delta_b
+        sa_new = dict(sa)
+        sa_new["end"] = sa["end"] + delta_a
+        sb_new = dict(sb)
+        sb_new["start"] = sb["start"] + delta_a
+        sb_new["end"] = sb_new["start"] + target_sectors - 1
+        ud_new = dict(ud)
+        ud_new["start"] = ud["start"] + delta
+
+        for p in parts:
+            if delta_a > 0 and p["start"] > sa["end"] and p["end"] < sb["start"]:
+                q = dict(p)
+                q["start"] = p["start"] + delta_a
+                q["end"] = p["end"] + delta_a
+                moved.append(q)
+            elif p["name"] == "system_b" and delta_a > 0:
+                moved.append(sb_new)
+            elif p["start"] > sb["end"] and p["end"] < ud["start"]:
+                q = dict(p)
+                q["start"] = p["start"] + delta
+                q["end"] = p["end"] + delta
+                moved.append(q)
+
+        if not moved:
+            raise GptError(tr.t("gpt_no_moved", sys_name=sys_name))
+
+        moved_by_num = {m["num"]: m for m in moved}
+        for p in parts:
+            if p["name"] == "system_a":
+                new_parts.append(sa_new)
+            elif p["name"] == "system_b":
+                new_parts.append(sb_new)
+            elif p["name"] == "userdata":
+                new_parts.append(ud_new)
+            elif p["num"] in moved_by_num:
+                new_parts.append(moved_by_num[p["num"]])
+            else:
+                new_parts.append(p)
+    else:
+        if sys_name not in idx or "userdata" not in idx:
+            raise GptError(tr.t("gpt_missing_parts", sys_name=sys_name))
+
+        sx = idx[sys_name]
+        ud = idx["userdata"]
+        if sx["start"] > ud["start"]:
+            raise GptError(tr.t("gpt_bad_order", sys_name=sys_name))
+
+        cur_sectors = sx["end"] - sx["start"] + 1
+        cur_mib = sectors_to_mib(cur_sectors)
+        delta = target_sectors - cur_sectors
+
+        if delta == 0:
+            raise GptError(tr.t("gpt_same_size", target=target_mib, current=cur_mib))
+        if delta < 0:
+            raise GptError(tr.t("gpt_no_shrink"))
+
+        sx_new = dict(sx)
+        sx_new["end"] = sx["end"] + delta
+
+        for p in parts:
+            if p["start"] > sx["end"] and p["end"] < ud["start"]:
+                q = dict(p)
+                q["start"] = p["start"] + delta
+                q["end"] = p["end"] + delta
+                moved.append(q)
+
+        if not moved:
+            raise GptError(tr.t("gpt_no_moved", sys_name=sys_name))
+
+        ud_new = dict(ud)
+        ud_new["start"] = ud["start"] + delta
+
+        moved_by_num = {m["num"]: m for m in moved}
+        for p in parts:
+            if p["name"] == sys_name:
+                new_parts.append(sx_new)
+            elif p["name"] == "userdata":
+                new_parts.append(ud_new)
+            elif p["num"] in moved_by_num:
+                new_parts.append(moved_by_num[p["num"]])
+            else:
+                new_parts.append(p)
 
     sorted_parts = sorted(new_parts, key=lambda x: x["start"])
     errs: list[str] = []
@@ -285,12 +346,21 @@ def build_resized_tables(
 
     old_by_num = {p["num"]: p for p in parts}
     moved_info = [
-        (m["name"], old_by_num[m["num"]]["start"], m["start"], m["end"] - m["start"] + 1)
+        (
+            m["name"],
+            old_by_num[m["num"]]["start"],
+            m["start"],
+            old_by_num[m["num"]]["end"] - old_by_num[m["num"]]["start"] + 1,
+        )
         for m in moved
     ]
-    min_new_start = min(m[2] for m in moved_info)
-    max_old_end = max(m[1] + m[3] - 1 for m in moved_info)
-    is_disjoint = min_new_start > max_old_end
+    is_disjoint = all(
+        dst_end < src_start or dst_start > src_end
+        for _, src_start, _, src_cnt in moved_info
+        for src_end in (src_start + src_cnt - 1,)
+        for _, _, dst_start, dst_cnt in moved_info
+        for dst_end in (dst_start + dst_cnt - 1,)
+    )
 
     lines.append(
         tr.t(
@@ -350,7 +420,8 @@ def generate_relocate_script(moved_info: list[tuple[str, int, int, int]], delta:
                 "&& echo OK || { echo FAIL; FAIL=1; }"
             )
             continue
-        if count <= delta:
+        part_shift = new_start - old_start
+        if count <= part_shift:
             lines.append(
                 f'printf "  {name:<16} {old_start} -> {new_start}  "; '
                 f"dd if=$DEV of=$DEV bs=$BS skip={old_start} seek={new_start} count={count} conv=notrunc 2>/dev/null "
@@ -361,7 +432,7 @@ def generate_relocate_script(moved_info: list[tuple[str, int, int, int]], delta:
             lines.append("PART_OK=1")
             offset = count
             while offset > 0:
-                chunk = min(delta, offset)
+                chunk = min(part_shift, offset)
                 offset -= chunk
                 src_lba = old_start + offset
                 dst_lba = new_start + offset
@@ -383,7 +454,18 @@ def generate_relocate_script(moved_info: list[tuple[str, int, int, int]], delta:
 
 def generate_flash_commands(res: ResizeResult) -> str:
     """Return human-readable recovery + fastboot command checklist."""
-    slot = res.sys_name.split("_")[-1]
+    if res.sys_name == "system_a+b":
+        vb_cmd = (
+            "fastboot flash vbmeta_a vbmeta.img --disable-verity --disable-verification\n"
+            "fastboot flash vbmeta_b vbmeta.img --disable-verity --disable-verification\n"
+            "fastboot flash boot_a boot.img"
+        )
+    else:
+        slot = res.sys_name.split("_")[-1]
+        vb_cmd = (
+            f"fastboot flash vbmeta_{slot} vbmeta.img --disable-verity --disable-verification\n"
+            f"fastboot flash boot_{slot} boot.img"
+        )
     return "\n".join(
         [
             f"# xz2c-converter command checklist ({res.sys_name} -> {res.target_mib} MiB)",
@@ -404,8 +486,7 @@ def generate_flash_commands(res: ResizeResult) -> str:
             'adb shell "mke2fs -t ext4 -F -F /dev/block/bootdevice/by-name/userdata"',
             "",
             "# 4) In fastboot, flash vbmeta with verity/verification disabled, then boot:",
-            f"fastboot flash vbmeta_{slot} vbmeta.img --disable-verity --disable-verification",
-            f"fastboot flash boot_{slot} boot.img",
+            vb_cmd,
             "fastboot reboot",
             "",
         ]

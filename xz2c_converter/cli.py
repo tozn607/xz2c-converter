@@ -26,6 +26,9 @@ def _connect_and_check(serial: str | None, tr: Translator, auto_confirm: bool = 
     adb = AdbClient(serial=serial, tr=tr)
     info = adb.ensure_recovery_root()
     print(tr.t("device_info", model=info.model, device=info.device, product=info.product))
+    if info.active_slot:
+        inactive = "b" if info.active_slot == "a" else "a"
+        print(tr.t("device_active_slot", active=info.active_slot, inactive=inactive))
     if not is_known_xz2c(info):
         print(tr.t("warn_prefix", msg=tr.t("device_warn_unknown", device=info.device or info.model)))
         if not auto_confirm:
@@ -43,6 +46,16 @@ def _prompt_slot(tr: Translator) -> str:
         if val in ("a", "b"):
             return val
         print(tr.t("invalid_slot"))
+
+
+def _prompt_target_slot(tr: Translator) -> str:
+    while True:
+        val = input(tr.t("prompt_target_slot")).strip().lower()
+        if val == "":
+            return "both"
+        if val in ("both", "a", "b"):
+            return val
+        print(tr.t("invalid_target_slot"))
 
 
 def _prompt_size(sys_name: str, tr: Translator) -> int:
@@ -151,8 +164,9 @@ def interactive_loop(serial: str | None, lang: str | None) -> int:
         try:
             if choice == "1":
                 adb, info = _connect_and_check(serial, tr)
-                slot = _prompt_slot(tr)
-                sz = _prompt_size(f"system_{slot}", tr)
+                slot = _prompt_target_slot(tr)
+                sys_lbl = "system_a+b" if slot == "both" else f"system_{slot}"
+                sz = _prompt_size(sys_lbl, tr)
                 resize_live(adb, info, slot=slot, target_mib=sz, tr=tr)
             elif choice == "2":
                 adb, info = _connect_and_check(serial, tr)
@@ -164,8 +178,9 @@ def interactive_loop(serial: str | None, lang: str | None) -> int:
                 gpt_path = input(tr.t("prompt_gpt_file")).strip().strip('"')
                 out_default = "gpt_out"
                 out_dir = input(tr.t("prompt_out_dir", default=out_default)).strip() or out_default
-                slot = _prompt_slot(tr)
-                sz = _prompt_size(f"system_{slot}", tr)
+                slot = _prompt_target_slot(tr)
+                sys_lbl = "system_a+b" if slot == "both" else f"system_{slot}"
+                sz = _prompt_size(sys_lbl, tr)
                 resize_offline(gpt_path, out_dir, sz, slot=slot, tr=tr)
             elif choice == "5":
                 _modem_menu(serial, tr)
@@ -195,12 +210,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_off = sub.add_parser("resize-offline", help="Generate resized GPTs & relocate.sh from gpt_head.bin")
     p_off.add_argument("--main", required=True, help="Path to gpt_head.bin")
-    p_off.add_argument("--slot", choices=("a", "b"), default="a", help="Target system slot")
+    p_off.add_argument("--slot", choices=("both", "a", "b"), default="both", help="Target system slot (default: both)")
     p_off.add_argument("--system-mib", type=int, default=PRESET_STANDARD_MIB, help=f"Target MiB ({PRESET_STANDARD_MIB} or {PRESET_LARGE_MIB})")
     p_off.add_argument("--out-dir", default="gpt_out", help="Output directory")
 
     p_live = sub.add_parser("resize-live", help="Guided live conversion in recovery")
-    p_live.add_argument("--slot", choices=("a", "b"), default="a", help="Target system slot")
+    p_live.add_argument("--slot", choices=("both", "a", "b"), default="both", help="Target system slot (default: both)")
     p_live.add_argument("--system-mib", type=int, default=PRESET_STANDARD_MIB, help="Target system MiB")
     p_live.add_argument("--out-dir", default=None, help="Output directory for generated GPT files")
     p_live.add_argument("--backup-dir", default=None, help="Directory for mandatory pre-resize backup")

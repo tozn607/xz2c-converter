@@ -29,6 +29,7 @@ class DeviceInfo:
     device: str
     product: str
     by_name_dir: str
+    active_slot: str = ""
 
 
 def find_adb(tr: Translator | None = None) -> str:
@@ -128,6 +129,7 @@ class AdbClient:
         model = self.getprop("ro.product.model")
         device = self.getprop("ro.product.device")
         product = self.getprop("ro.build.product")
+        active_slot = self.detect_active_slot()
         return DeviceInfo(
             serial=self.serial,
             state="recovery",
@@ -135,7 +137,20 @@ class AdbClient:
             device=device,
             product=product,
             by_name_dir=by_name,
+            active_slot=active_slot,
         )
+
+    def detect_active_slot(self) -> str:
+        """Return 'a' or 'b' for the currently active A/B slot, or '' if unknown."""
+        suffix = self.getprop("ro.boot.slot_suffix").lstrip("_").lower()
+        if suffix in ("a", "b"):
+            return suffix
+        cur = self.shell("bootctl get-current-slot 2>/dev/null", check=False).strip()
+        if cur == "0":
+            return "a"
+        if cur == "1":
+            return "b"
+        return ""
 
     def shell(self, command: str, check: bool = True) -> str:
         proc = self.run(["shell", command], check=check, text=True)

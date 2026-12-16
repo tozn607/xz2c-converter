@@ -38,6 +38,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "adb_not_root": "Recovery shell is not running as root (uid={uid}). Enable ADB root or use TWRP.",
         "adb_byname_missing": "Could not locate /dev/block/.../by-name directory on device.",
         "device_info": "Device: model={model}, device={device}, product={product}",
+        "device_active_slot": "Active slot: {active} (adb sideload / recovery OTA flashes to inactive slot: {inactive})",
         "device_warn_unknown": "Device '{device}' does not look like XZ2 Compact (apollo/xz2c/SO-05K/SOV37/702SO/H8314/H8324).",
         "confirm_continue_unknown": "Continue anyway? (yes/no): ",
 
@@ -87,9 +88,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "prompt_gpt_file": "Path to gpt_head.bin: ",
         "prompt_out_dir": "Output directory [{default}]: ",
         "prompt_slot": "Select target slot [a = system_a (default), b = system_b]: ",
+        "prompt_target_slot": "Select target slot [both = system_a + system_b (recommended), a = system_a, b = system_b]: ",
         "prompt_size": "Target {sys_name} size in MiB [9648 = standard GSI, 16384 = LineageOS 22/large, min={min_mib}, max={max_mib}]: ",
         "invalid_slot": "Invalid slot. Enter 'a' or 'b'.",
+        "invalid_target_slot": "Invalid slot. Enter 'both', 'a', or 'b'.",
         "invalid_size": "Size must be an integer between {min_mib} and {max_mib}.",
+        "live_warn_active_only": (
+            "You selected ONLY the active slot ({active}). In Lineage Recovery / TWRP, 'adb sideload' flashes to the "
+            "INACTIVE slot ({inactive}), so flashing a large ROM via sideload will still fail! Recommended: 'both' or '{inactive}'."
+        ),
         "live_warn_efs": "EFS is all-zero. Proceeding with resize is unsafe unless you intend to rebuild EFS later.",
         "live_confirm_continue": "Continue anyway? Type '{token}' to proceed: ",
         "live_summary_title": "--- Conversion Plan ---",
@@ -110,6 +117,13 @@ STRINGS: dict[str, dict[str, str]] = {
             "  fastboot flash vbmeta_{slot} vbmeta.img --disable-verity --disable-verification\n"
             "  fastboot flash boot_{slot} boot.img\n"
             "  (Then flash your global ROM / GSI and reboot)"
+        ),
+        "live_next_fastboot_both": (
+            "  Both system_a and system_b are resized; 'adb sideload' in recovery now works on either slot.\n"
+            "  If flashing via fastboot:\n"
+            "  fastboot flash vbmeta_a vbmeta.img --disable-verity --disable-verification\n"
+            "  fastboot flash vbmeta_b vbmeta.img --disable-verity --disable-verification\n"
+            "  fastboot flash boot_{active} boot.img"
         ),
         "offline_saved": "Generated files in {out_dir}:\n  - gpt_main_new.bin\n  - gpt_backup_new.bin\n  - relocate.sh\n  - flash_commands.txt",
 
@@ -172,6 +186,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "adb_not_root": "Recovery shell khong co quyen root (uid={uid}). Hay bat ADB root hoac dung TWRP.",
         "adb_byname_missing": "Khong tim thay thu muc /dev/block/.../by-name tren thiet bi.",
         "device_info": "Thiet bi: model={model}, device={device}, product={product}",
+        "device_active_slot": "Slot dang hoat dong: {active} (adb sideload / recovery se flash vao slot du phong: {inactive})",
         "device_warn_unknown": "Thiet bi '{device}' khong giong XZ2 Compact (apollo/xz2c/SO-05K/SOV37/702SO/H8314/H8324).",
         "confirm_continue_unknown": "Ban co chac muon tiep tuc? (yes/no): ",
 
@@ -221,9 +236,15 @@ STRINGS: dict[str, dict[str, str]] = {
         "prompt_gpt_file": "Duong dan file gpt_head.bin: ",
         "prompt_out_dir": "Thu muc xuat [{default}]: ",
         "prompt_slot": "Chon slot [a = system_a (mac dinh), b = system_b]: ",
+        "prompt_target_slot": "Chon slot muc tieu [both = system_a + system_b (khuyen dung), a = system_a, b = system_b]: ",
         "prompt_size": "Kich thuoc {sys_name} muc tieu (MiB) [9648 = GSI thuong, 16384 = LineageOS 22/lon, min={min_mib}, max={max_mib}]: ",
         "invalid_slot": "Slot khong hop le. Hay nhap 'a' hoac 'b'.",
+        "invalid_target_slot": "Slot khong hop le. Hay nhap 'both', 'a', hoac 'b'.",
         "invalid_size": "Kich thuoc phai la so nguyen tu {min_mib} den {max_mib}.",
+        "live_warn_active_only": (
+            "Ban chi chon slot dang hoat dong ({active}). Trong Lineage Recovery / TWRP, 'adb sideload' luon flash vao "
+            "slot DU PHONG ({inactive}), nen flash ROM lon qua sideload van se loi! Khuyen dung: 'both' hoac '{inactive}'."
+        ),
         "live_warn_efs": "EFS dang bi trang toan so 0. Khong nen chia lai phan vung truoc khi xu ly EFS.",
         "live_confirm_continue": "Van tiep tuc? Go '{token}' de xac nhan: ",
         "live_summary_title": "--- Ke hoach Chuyen doi ---",
@@ -244,6 +265,13 @@ STRINGS: dict[str, dict[str, str]] = {
             "  fastboot flash vbmeta_{slot} vbmeta.img --disable-verity --disable-verification\n"
             "  fastboot flash boot_{slot} boot.img\n"
             "  (Sau do flash ROM quoc te / GSI va khoi dong lai)"
+        ),
+        "live_next_fastboot_both": (
+            "  Ca system_a va system_b da duoc mo rong; 'adb sideload' trong recovery gio hoat dong tren ca 2 slot.\n"
+            "  Neu flash qua fastboot:\n"
+            "  fastboot flash vbmeta_a vbmeta.img --disable-verity --disable-verification\n"
+            "  fastboot flash vbmeta_b vbmeta.img --disable-verity --disable-verification\n"
+            "  fastboot flash boot_{active} boot.img"
         ),
         "offline_saved": "Da tao cac file trong {out_dir}:\n  - gpt_main_new.bin\n  - gpt_backup_new.bin\n  - relocate.sh\n  - flash_commands.txt",
 
