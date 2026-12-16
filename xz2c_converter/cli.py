@@ -69,7 +69,7 @@ def _prompt_auto_preset(tr: Translator) -> tuple[str, int]:
         if sel == "2":
             return "both", PRESET_HEAVY_MIB
         if sel == "3":
-            return "tiny-b", PRESET_RECOMMENDED_MIB
+            return "tiny-b", PRESET_HEAVY_MIB
         if sel == "4":
             slot = _prompt_target_slot(tr)
             if slot == "both":

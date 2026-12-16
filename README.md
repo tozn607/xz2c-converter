@@ -34,7 +34,7 @@ Cross-platform (Windows & macOS) tool to prepare an unlocked Japanese **Sony Xpe
    |---|---|---|---|
    | **1. Recommended (Default)** | `6144 MiB` (6 GiB) on **both** A & B | ~46 GiB | LineageOS 22 + full GApps, Android 16 ROMs, most GSIs (`adb sideload` & OTA work normally) |
    | **2. Heavy GSI** | `8192 MiB` (8 GiB) on **both** A & B | ~42 GiB | Large OEM-port GSIs (HyperOS / OneUI / etc.) |
-   | **3. Max Storage (Advanced)** | `6144 MiB` on A + **`64 MiB` tiny B** | ~51 GiB | Maximum storage, **but see warnings below** |
+   | **3. Max Storage (Advanced)** | `8192 MiB` on A + **`64 MiB` tiny B** | ~49 GiB | Large ROMs/GSIs with maximum storage, **but see warnings below** |
 
    Type `YES` to confirm. The tool automatically backs up your GPT & EFS, resizes partitions, moves shifted data, verifies checksums, and formats `userdata`.
 
@@ -71,7 +71,7 @@ Cross-platform (Windows & macOS) tool to prepare an unlocked Japanese **Sony Xpe
 python3 main.py --lang en inspect
 python3 main.py --lang en backup [--out-dir DIR]
 python3 main.py --lang en resize-live --slot both --system-mib 6144
-python3 main.py --lang en resize-live --slot tiny-b --system-mib 6144
+python3 main.py --lang en resize-live --slot tiny-b --system-mib 8192
 python3 main.py --lang en resize-offline --main gpt_head.bin --slot both --system-mib 6144 --out-dir gpt_out
 python3 main.py --lang en rollback --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS --target gpt
 python3 main.py --lang en modem diagnose [--slot a]
@@ -111,7 +111,7 @@ Công cụ đa nền tảng (Windows & macOS) giúp chuẩn bị **Sony Xperia X
    |---|---|---|---|
    | **1. Khuyên dùng (Mặc định)** | `6144 MiB` (6 GiB) cho **cả A & B** | ~46 GiB | LineageOS 22 + full GApps, ROM Android 16, hầu hết GSI (`adb sideload` & OTA bình thường) |
    | **2. GSI nặng** | `8192 MiB` (8 GiB) cho **cả A & B** | ~42 GiB | Các GSI port từ ROM hãng nặng (HyperOS / OneUI / v.v.) |
-   | **3. Tối đa bộ nhớ (Nâng cao)** | `6144 MiB` cho A + **thu nhỏ B còn `64 MiB`** | ~51 GiB | Tiết kiệm tối đa bộ nhớ, **nhưng xem cảnh báo bên dưới** |
+   | **3. Tối đa bộ nhớ (Nâng cao)** | `8192 MiB` cho A + **thu nhỏ B còn `64 MiB`** | ~49 GiB | ROM/GSI lớn + tối đa bộ nhớ, **nhưng xem cảnh báo bên dưới** |
 
    Gõ `CO` để xác nhận. Công cụ sẽ tự động sao lưu GPT & EFS, chia lại phân vùng, di chuyển dữ liệu, kiểm tra MD5 và format `userdata`.
 
@@ -148,7 +148,7 @@ Công cụ đa nền tảng (Windows & macOS) giúp chuẩn bị **Sony Xperia X
 python3 main.py --lang vi inspect
 python3 main.py --lang vi backup [--out-dir DIR]
 python3 main.py --lang vi resize-live --slot both --system-mib 6144
-python3 main.py --lang vi resize-live --slot tiny-b --system-mib 6144
+python3 main.py --lang vi resize-live --slot tiny-b --system-mib 8192
 python3 main.py --lang vi resize-offline --main gpt_head.bin --slot both --system-mib 6144 --out-dir gpt_out
 python3 main.py --lang vi rollback --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS --target gpt
 python3 main.py --lang vi modem diagnose [--slot a]

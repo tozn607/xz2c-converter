@@ -93,7 +93,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "preset_header": "Choose a partition layout:",
         "preset_1": "  1. Recommended  - 6 GiB on both slots (~46 GiB free) [Default, OTA & sideload work]",
         "preset_2": "  2. Heavy GSI    - 8 GiB on both slots (~42 GiB free) [For large OEM-port GSIs]",
-        "preset_3": "  3. Max Storage  - 6 GiB slot A + tiny 64 MiB slot B (~51 GiB free) [Advanced]",
+        "preset_3": "  3. Max Storage  - 8 GiB slot A + tiny 64 MiB slot B (~49 GiB free) [Advanced]",
         "preset_4": "  4. Custom       - Choose slot (both / a / b / tiny-b) and exact MiB",
         "preset_prompt": "Enter choice [1]: ",
         "tiny_b_warn": (
@@ -260,7 +260,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "preset_header": "Chon bo cuc phan vung:",
         "preset_1": "  1. Khuyen dung  - 6 GiB cho ca 2 slot (~46 GiB trong) [Mac dinh, OTA & sideload OK]",
         "preset_2": "  2. GSI nang     - 8 GiB cho ca 2 slot (~42 GiB trong) [Cho GSI port tu ROM hang]",
-        "preset_3": "  3. Toi da bo nho - 6 GiB slot A + thu nho slot B 64 MiB (~51 GiB trong) [Nang cao]",
+        "preset_3": "  3. Toi da bo nho - 8 GiB slot A + thu nho slot B 64 MiB (~49 GiB trong) [Nang cao]",
         "preset_4": "  4. Tuy chinh    - Tu chon slot (both / a / b / tiny-b) va dung luong MiB",
         "preset_prompt": "Nhap lua chon [1]: ",
         "tiny_b_warn": (
