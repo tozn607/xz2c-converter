@@ -12,8 +12,7 @@ from .backup import BackupError, restore_gpt, run_full_backup
 from .gpt import (
     MAX_SYSTEM_MIB,
     MIN_SYSTEM_MIB,
-    PRESET_LARGE_MIB,
-    PRESET_STANDARD_MIB,
+    PRESET_RECOMMENDED_MIB,
     GptError,
 )
 from .i18n import SUPPORTED_LANGS, Translator
@@ -62,7 +61,7 @@ def _prompt_size(sys_name: str, tr: Translator) -> int:
     while True:
         val = input(tr.t("prompt_size", sys_name=sys_name, min_mib=MIN_SYSTEM_MIB, max_mib=MAX_SYSTEM_MIB)).strip()
         if val == "":
-            return PRESET_STANDARD_MIB
+            return PRESET_RECOMMENDED_MIB
         if val.isdigit():
             sz = int(val)
             if MIN_SYSTEM_MIB <= sz <= MAX_SYSTEM_MIB:
@@ -211,12 +210,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_off = sub.add_parser("resize-offline", help="Generate resized GPTs & relocate.sh from gpt_head.bin")
     p_off.add_argument("--main", required=True, help="Path to gpt_head.bin")
     p_off.add_argument("--slot", choices=("both", "a", "b"), default="both", help="Target system slot (default: both)")
-    p_off.add_argument("--system-mib", type=int, default=PRESET_STANDARD_MIB, help=f"Target MiB ({PRESET_STANDARD_MIB} or {PRESET_LARGE_MIB})")
+    p_off.add_argument("--system-mib", type=int, default=PRESET_RECOMMENDED_MIB, help=f"Target MiB (e.g. 5120, {PRESET_RECOMMENDED_MIB} [default], 8192)")
     p_off.add_argument("--out-dir", default="gpt_out", help="Output directory")
 
     p_live = sub.add_parser("resize-live", help="Guided live conversion in recovery")
     p_live.add_argument("--slot", choices=("both", "a", "b"), default="both", help="Target system slot (default: both)")
-    p_live.add_argument("--system-mib", type=int, default=PRESET_STANDARD_MIB, help="Target system MiB")
+    p_live.add_argument("--system-mib", type=int, default=PRESET_RECOMMENDED_MIB, help=f"Target MiB (e.g. 5120, {PRESET_RECOMMENDED_MIB} [default], 8192)")
     p_live.add_argument("--out-dir", default=None, help="Output directory for generated GPT files")
     p_live.add_argument("--backup-dir", default=None, help="Directory for mandatory pre-resize backup")
     p_live.add_argument("--yes", action="store_true", help="Skip interactive confirmation prompts")

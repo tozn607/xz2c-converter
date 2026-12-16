@@ -41,10 +41,15 @@ On startup without subcommands, the tool prompts you to choose **English** or **
 3. Choose the target slot:
    - `both` (`system_a` + `system_b`, **recommended default**) — Android A/B recoveries (`adb sideload` in Lineage Recovery / TWRP) always flash to the **inactive** slot (for example, `system_b` when slot `a` is active). Resizing **both** slots ensures sideloading, OTA updates, and `fastboot` all work regardless of which slot is active.
    - `a` (`system_a` only) or `b` (`system_b` only) — only resize a single slot if you specifically intend to flash that slot via `fastboot` or keep the other slot untouched.
-4. Choose the target `system` size:
-   - `9648 MiB` — standard size for most GSIs
-   - `16384 MiB` — recommended for LineageOS 22+ and large GSIs
-   - Custom integer between `3648` and `16384` MiB
+4. Choose the target `system` size (for `both` mode on the 64 GB model, where stock `system_a = 3648 MiB`, `system_b = 3648 MiB`, `userdata` ≈ 50.9 GiB):
+
+   | Target per slot | Total taken from `userdata` | Remaining `userdata` | Best for |
+   |---|---|---|---|
+   | **`5120` MiB (5 GiB)** | ~2.9 GiB | **~48 GiB** | LineageOS 22 / AOSP 15–16 + MindTheGapps/core GApps (minimal waste) |
+   | **`6144` MiB (6 GiB)** *(sweet spot, default)* | ~4.9 GiB | **~46 GiB** | LineageOS 22 + full GApps, Android 16 ROMs, and most GSIs with headroom |
+   | **`8192` MiB (8 GiB)** | ~8.9 GiB | **~42 GiB** | Heavy OEM-port GSIs (HyperOS / OneUI / etc.) |
+
+   > **Note:** You don't need `9648` or `16384` on both slots unless you specifically flash massive GSIs (valid custom range: `3648`–`16384` MiB). If you already expanded `system_a` to `9648` or `16384` earlier, `both` will refuse to shrink `system_a` — either run `slot = b` with `6144` (or `5120`), or **Rollback GPT** to stock first and then run `both` with `6144`.
 5. Review the layout summary and type `YES` to confirm. The tool automatically runs:
    1. **Full Backup & EFS Check:** Dumps `gpt_head.bin`, `gpt_tail.bin`, and critical partitions (`TA`, `persist`, `xflkeystore`, `modemst1`, `modemst2`, `fsg`, `fsc`, `boot`, `vbmeta`, `dtbo`, `modem`, `oem`, etc.) to `backups/xz2c_backup_<timestamp>/` with MD5/SHA256 `manifest.json`. Aborts if EFS is all-zero unless explicitly overridden.
    2. **GPT Generation:** Computes the new primary/backup GPTs, verifies both CRC32s, and generates an overlap-safe `relocate.sh` (sorted descending by old LBA, using reverse-chunked `dd` if any partition is larger than `delta`).
@@ -82,8 +87,8 @@ Select **6. Rollback GPT / EFS from Backup** (or use `rollback`) and provide you
 ```bash
 python3 main.py --lang en inspect
 python3 main.py --lang en backup [--out-dir DIR]
-python3 main.py --lang en resize-live --slot both --system-mib 16384
-python3 main.py --lang en resize-offline --main gpt_head.bin --slot both --system-mib 9648 --out-dir gpt_out
+python3 main.py --lang en resize-live --slot both --system-mib 6144
+python3 main.py --lang en resize-offline --main gpt_head.bin --slot both --system-mib 6144 --out-dir gpt_out
 python3 main.py --lang en rollback --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS --target gpt
 python3 main.py --lang en modem diagnose [--slot a]
 python3 main.py --lang en modem restore-efs --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS
@@ -130,10 +135,15 @@ Khi mở không kèm tham số, công cụ sẽ hỏi chọn ngôn ngữ (**Engl
 3. Chọn slot mục tiêu:
    - `both` (`system_a` + `system_b`, **khuyên dùng / mặc định**) — Recovery A/B (`adb sideload` trong Lineage Recovery / TWRP) luôn flash vào slot **dự phòng / không hoạt động** (ví dụ: đang ở slot `a` thì sideload sẽ ghi vào `system_b`). Mở rộng **cả hai** slot giúp `adb sideload`, OTA và `fastboot` đều hoạt động bình thường.
    - `a` (chỉ `system_a`) hoặc `b` (chỉ `system_b`) — chỉ chọn nếu bạn chủ đích flash trực tiếp vào slot đó qua `fastboot` hoặc muốn giữ nguyên slot còn lại.
-4. Chọn dung lượng `system` mục tiêu:
-   - `9648 MiB` — mức chuẩn cho hầu hết GSI
-   - `16384 MiB` — khuyên dùng cho LineageOS 22+ và các GSI dung lượng lớn
-   - Số nguyên tùy chỉnh từ `3648` đến `16384` MiB
+4. Chọn dung lượng `system` mục tiêu (cho chế độ `both` trên bản 64 GB, mặc định `system_a = 3648 MiB`, `system_b = 3648 MiB`, `userdata` ≈ 50.9 GiB):
+
+   | Dung lượng mỗi slot | Tổng trừ từ `userdata` | `userdata` còn lại | Phù hợp cho |
+   |---|---|---|---|
+   | **`5120` MiB (5 GiB)** | ~2.9 GiB | **~48 GiB** | LineageOS 22 / AOSP 15–16 + MindTheGapps/GApps gọn (tiết kiệm nhất) |
+   | **`6144` MiB (6 GiB)** *(tối ưu, mặc định)* | ~4.9 GiB | **~46 GiB** | LineageOS 22 + full GApps, ROM Android 16 và hầu hết GSI |
+   | **`8192` MiB (8 GiB)** | ~8.9 GiB | **~42 GiB** | Các GSI port từ ROM hãng nặng (HyperOS / OneUI / v.v.) |
+
+   > **Lưu ý:** Bạn không cần đặt `9648` hay `16384` cho cả 2 slot trừ khi flash GSI cực lớn (dải tùy chỉnh hợp lệ: `3648`–`16384` MiB). Nếu trước đó bạn đã lỡ mở rộng `system_a` lên `9648` hoặc `16384`, chế độ `both` sẽ từ chối thu nhỏ `system_a` — hãy chọn `slot = b` với `6144` (hoặc `5120`), hoặc **Rollback GPT** về gốc rồi chạy `both` với `6144`.
 5. Kiểm tra bảng tóm tắt và gõ `CO` để xác nhận. Công cụ sẽ tự động thực hiện lần lượt:
    1. **Sao lưu & Kiểm tra EFS:** Dump `gpt_head.bin`, `gpt_tail.bin` và các phân vùng quan trọng (`TA`, `persist`, `xflkeystore`, `modemst1`, `modemst2`, `fsg`, `fsc`, `boot`, `vbmeta`, `dtbo`, `modem`, `oem`, v.v.) vào `backups/xz2c_backup_<timestamp>/` kèm `manifest.json` (MD5/SHA256). Tự động dừng nếu phát hiện EFS bị trắng toàn số 0 (trừ khi bạn xác nhận ghi đè).
    2. **Tạo bảng GPT mới:** Tính toán GPT chính/dự phòng, tự kiểm tra CRC32 và tạo `relocate.sh` an toàn (sắp xếp theo LBA cũ giảm dần, tự chia nhỏ `dd` ngược nếu có phân vùng lớn hơn `delta`).
@@ -171,8 +181,8 @@ Chọn **6. Khôi phục GPT / EFS từ Bản sao lưu** (hoặc dùng lệnh `r
 ```bash
 python3 main.py --lang vi inspect
 python3 main.py --lang vi backup [--out-dir DIR]
-python3 main.py --lang vi resize-live --slot both --system-mib 16384
-python3 main.py --lang vi resize-offline --main gpt_head.bin --slot both --system-mib 9648 --out-dir gpt_out
+python3 main.py --lang vi resize-live --slot both --system-mib 6144
+python3 main.py --lang vi resize-offline --main gpt_head.bin --slot both --system-mib 6144 --out-dir gpt_out
 python3 main.py --lang vi rollback --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS --target gpt
 python3 main.py --lang vi modem diagnose [--slot a]
 python3 main.py --lang vi modem restore-efs --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS
