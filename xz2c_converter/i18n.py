@@ -38,7 +38,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "adb_not_root": "Recovery shell is not running as root (uid={uid}). Enable ADB root or use TWRP.",
         "adb_byname_missing": "Could not locate /dev/block/.../by-name directory on device.",
         "device_info": "Device: model={model}, device={device}, product={product}",
-        "device_warn_unknown": "Device '{device}' does not look like XZ2 Compact (apollo/SO-05K/SOV37/702SO/H8314/H8324).",
+        "device_warn_unknown": "Device '{device}' does not look like XZ2 Compact (apollo/xz2c/SO-05K/SOV37/702SO/H8314/H8324).",
         "confirm_continue_unknown": "Continue anyway? (yes/no): ",
 
         # GPT
@@ -172,7 +172,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "adb_not_root": "Recovery shell khong co quyen root (uid={uid}). Hay bat ADB root hoac dung TWRP.",
         "adb_byname_missing": "Khong tim thay thu muc /dev/block/.../by-name tren thiet bi.",
         "device_info": "Thiet bi: model={model}, device={device}, product={product}",
-        "device_warn_unknown": "Thiet bi '{device}' khong giong XZ2 Compact (apollo/SO-05K/SOV37/702SO/H8314/H8324).",
+        "device_warn_unknown": "Thiet bi '{device}' khong giong XZ2 Compact (apollo/xz2c/SO-05K/SOV37/702SO/H8314/H8324).",
         "confirm_continue_unknown": "Ban co chac muon tiep tuc? (yes/no): ",
 
         # GPT

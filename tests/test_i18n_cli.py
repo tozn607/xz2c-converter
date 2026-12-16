@@ -10,8 +10,10 @@ import tempfile
 import unittest
 
 from tests.test_gpt import make_synthetic_xz2c_gpt
+from xz2c_converter.adb import DeviceInfo
 from xz2c_converter.cli import main as cli_main
 from xz2c_converter.i18n import STRINGS, Translator
+from xz2c_converter.workflow import is_known_xz2c
 
 PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z0-9_]+)(?::[^}]*)?\}")
 
@@ -44,6 +46,26 @@ class TestI18nAndCli(unittest.TestCase):
             self.assertEqual(rc, 0)
             for fname in ("gpt_main_new.bin", "gpt_backup_new.bin", "relocate.sh", "flash_commands.txt"):
                 self.assertTrue(os.path.isfile(os.path.join(out_dir, fname)))
+
+    def test_is_known_xz2c_lineage_recovery(self) -> None:
+        dev = DeviceInfo(
+            serial="s",
+            state="recovery",
+            model="Xperia XZ2 Compact",
+            device="xz2c",
+            product="xz2c",
+            by_name_dir="/dev/block/by-name",
+        )
+        self.assertTrue(is_known_xz2c(dev))
+        other = DeviceInfo(
+            serial="s2",
+            state="recovery",
+            model="Pixel 7",
+            device="panther",
+            product="panther",
+            by_name_dir="/dev/block/by-name",
+        )
+        self.assertFalse(is_known_xz2c(other))
 
     def test_cli_help_subprocess(self) -> None:
         proc = subprocess.run(

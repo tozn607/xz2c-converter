@@ -19,7 +19,7 @@ from .gpt import (
 )
 from .i18n import Translator
 
-KNOWN_XZ2C_TOKENS = ("apollo", "so-05k", "sov37", "702so", "h8314", "h8324")
+KNOWN_XZ2C_TOKENS = ("apollo", "xz2c", "xz2 compact", "so-05k", "sov37", "702so", "h8314", "h8324")
 VERIFY_SHIFTED_PARTS = ("modemst1", "modemst2", "fsg", "fsc", "keystore", "frp", "misc")
 
 
