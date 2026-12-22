@@ -161,6 +161,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "modem_diag_oem": "OEM ({slot}) config:",
         "modem_efs_restore_start": "Restoring EFS (modemst1, modemst2, fsg) from {dir}...",
         "modem_efs_restore_missing": "Missing or invalid EFS backup file(s): {files}. Refusing partial EFS restore.",
+        "modem_efs_node_missing": (
+            "Partition node '{name}' is not available in recovery yet (common right after restoring GPT). "
+            "Reboot back into recovery and run EFS-only restore (Option 6 -> 2)."
+        ),
         "modem_efs_restore_zero": "Backup file {name} is all-zero! Refusing to flash corrupt EFS.",
         "modem_efs_restore_done": "All EFS partitions restored and MD5-verified.",
         "modem_rebuild_warn": (
@@ -328,6 +332,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "modem_diag_oem": "Cau hinh OEM ({slot}):",
         "modem_efs_restore_start": "Dang khoi phuc EFS (modemst1, modemst2, fsg) tu {dir}...",
         "modem_efs_restore_missing": "Thieu hoac loi file sao luu EFS: {files}. Tu choi khoi phuc thieu.",
+        "modem_efs_node_missing": (
+            "Chua thay node phan vung '{name}' trong recovery (thuong xay ra ngay sau khi khoi phuc GPT). "
+            "Hay khoi dong lai vao recovery roi chay khoi phuc chi EFS (Muc 6 -> 2)."
+        ),
         "modem_efs_restore_zero": "File sao luu {name} toan so 0! Tu choi ghi EFS loi.",
         "modem_efs_restore_done": "Da khoi phuc va kiem tra MD5 tat ca phan vung EFS.",
         "modem_rebuild_warn": (

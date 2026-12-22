@@ -6,6 +6,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import time
 from dataclasses import dataclass
 
 from .i18n import Translator
@@ -182,6 +183,16 @@ class AdbClient:
         path = self.part_path(name)
         return self.shell(f"[ -b {shlex.quote(path)} ] && echo OK", check=False).strip() == "OK"
 
+    def wait_for_partition(self, name: str, timeout_s: float = 6.0, poll_s: float = 0.3) -> bool:
+        """Poll until by-name block device symlink exists or timeout expires."""
+        deadline = time.monotonic() + timeout_s
+        while True:
+            if self.partition_exists(name):
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(poll_s)
+
     def get_block_size(self, dev_path: str) -> int:
         out = self.shell(f"blockdev --getsize64 {shlex.quote(dev_path)}").strip()
         return int(out)
@@ -235,4 +246,10 @@ class AdbClient:
         self.shell("sync", check=False)
         proc = self.run(["shell", "blockdev --rereadpt /dev/block/sda"], check=False, text=True)
         out = (proc.stdout + "\n" + proc.stderr).strip()
+        if proc.returncode == 0:
+            self.shell(
+                'for u in /sys/block/sda/sda*/uevent; do [ -w "$u" ] && echo add > "$u" 2>/dev/null || true; done',
+                check=False,
+            )
+            self.wait_for_partition("userdata", timeout_s=6.0)
         return proc.returncode == 0, out

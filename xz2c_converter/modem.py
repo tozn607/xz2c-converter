@@ -166,7 +166,7 @@ def restore_efs(adb: AdbClient, backup_dir: str, tr: Translator | None = None, p
 
     targets: list[tuple[str, str, int, str]] = []
     parts_to_restore = list(EFS_PARTITIONS)
-    if os.path.isfile(os.path.join(backup_dir, "fsc.img")) and adb.partition_exists("fsc"):
+    if os.path.isfile(os.path.join(backup_dir, "fsc.img")) and adb.wait_for_partition("fsc", timeout_s=2.0):
         parts_to_restore.append("fsc")
 
     for name in parts_to_restore:
@@ -176,6 +176,8 @@ def restore_efs(adb: AdbClient, backup_dir: str, tr: Translator | None = None, p
             raise ModemError(tr.t("modem_efs_restore_missing", files=name))
         if name in EFS_PARTITIONS and (md5 == EFS_ALL_ZERO_2MIB_MD5 or file_is_all_zero(local_img)):
             raise ModemError(tr.t("modem_efs_restore_zero", name=name))
+        if not adb.wait_for_partition(name, timeout_s=5.0):
+            raise ModemError(tr.t("modem_efs_node_missing", name=name))
         dev = adb.part_path(name)
         dev_sz = adb.get_block_size(dev)
         if dev_sz != sz:

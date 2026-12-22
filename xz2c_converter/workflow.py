@@ -182,6 +182,7 @@ def resize_live(
         raise WorkflowError(tr.t("live_md5_abort"))
 
     printer(tr.t("live_step_userdata"))
+    adb.wait_for_partition("userdata", timeout_s=6.0)
     ud_dev = adb.part_path("userdata")
     adb.shell(f"mke2fs -t ext4 -F -F {shlex.quote(ud_dev)}")
     if slot in ("both", "tiny-b"):
