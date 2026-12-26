@@ -6,20 +6,20 @@ SUPPORTED_LANGS = ("en", "vi")
 
 STRINGS: dict[str, dict[str, str]] = {
     "en": {
-        "app_title": "XZ2C Converter v{version} (Japanese -> Global ROM Prep)",
-        "app_subtitle": "For unlocked Xperia XZ2 Compact (SO-05K / SOV37 / 702SO / apollo) in TWRP / Lineage Recovery",
+        "app_title": "XZ2C Converter v{version}",
+        "app_subtitle": "Xperia XZ2 Compact (TWRP / Lineage Recovery)",
         "choose_lang": "Select language / Chon ngon ngu:",
         "lang_en": "English",
         "lang_vi": "Tieng Viet",
         "invalid_choice": "Invalid choice. Please try again.",
-        "menu_header": "Main Menu",
-        "menu_1": "1. Auto Convert (Backup + Resize + Move Data + Format userdata)",
-        "menu_2": "2. Check Phone & Partition Sizes (Read-only)",
-        "menu_3": "3. Backup Only (GPT + EFS + Critical Partitions)",
-        "menu_4": "4. Offline GPT Generator (From local gpt_head.bin)",
-        "menu_5": "5. Fix Modem / EFS / VoLTE",
-        "menu_6": "6. Restore Backup (Rollback GPT / EFS)",
-        "menu_7": "7. Switch Language (EN / VI)",
+        "menu_header": "Menu",
+        "menu_1": "1. Auto Convert",
+        "menu_2": "2. Check Phone",
+        "menu_3": "3. Backup",
+        "menu_4": "4. Offline GPT",
+        "menu_5": "5. Modem / EFS",
+        "menu_6": "6. Restore Backup",
+        "menu_7": "7. Language (EN / VI)",
         "menu_0": "0. Exit",
         "prompt_choice": "Enter choice: ",
         "press_enter": "Press Enter to continue...",
@@ -38,7 +38,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "adb_not_root": "Recovery shell is not running as root (uid={uid}). Enable ADB root or use TWRP.",
         "adb_byname_missing": "Could not locate /dev/block/.../by-name directory on device.",
         "device_info": "Device: model={model}, device={device}, product={product}",
-        "device_active_slot": "Active slot: {active} (adb sideload / recovery OTA flashes to inactive slot: {inactive})",
+        "device_active_slot": "Active slot: {active} (sideload flashes to: {inactive})",
         "device_warn_unknown": "Device '{device}' does not look like XZ2 Compact (apollo/xz2c/SO-05K/SOV37/702SO/H8314/H8324).",
         "confirm_continue_unknown": "Continue anyway? (yes/no): ",
 
@@ -87,44 +87,39 @@ STRINGS: dict[str, dict[str, str]] = {
         # Live & Offline Resize
         "prompt_gpt_file": "Path to gpt_head.bin: ",
         "prompt_out_dir": "Output directory [{default}]: ",
-        "prompt_slot": "Select target slot [a = system_a (default), b = system_b]: ",
-        "prompt_target_slot": "Select target slot [both = system_a + system_b (default), tiny-b = 64 MiB B, a, b]: ",
-        "prompt_size": "Target {sys_name} size in MiB [6144 = recommended (default), 8192 = heavy GSI, {min_mib}..{max_mib}]: ",
-        "preset_header": "Choose a partition layout:",
-        "preset_1": "  1. Recommended  - 6 GiB on both slots (~46 GiB free) [Default, OTA & sideload work]",
-        "preset_2": "  2. Heavy GSI    - 8 GiB on both slots (~42 GiB free) [For large OEM-port GSIs]",
-        "preset_3": "  3. Max Storage  - 8 GiB slot A + tiny 64 MiB slot B (~49 GiB free) [Advanced]",
-        "preset_4": "  4. Custom       - Choose slot (both / a / b / tiny-b) and exact MiB",
+        "prompt_slot": "Slot [a/b, default a]: ",
+        "prompt_target_slot": "Slot [both/tiny-b/a/b, default both]: ",
+        "prompt_size": "Target {sys_name} size in MiB [9648]: ",
+        "preset_header": "Choose a layout:",
+        "preset_1": "  1. 9648 MiB (both slots) [Default]",
+        "preset_2": "  2. 9648 MiB (slot A + tiny B)",
+        "preset_3": "  3. Custom",
         "preset_prompt": "Enter choice [1]: ",
         "tiny_b_warn": (
-            "WARNING (Max Storage / tiny-b): system_b will be shrunk to 64 MiB.\n"
-            "  - In-OS OTA updates will NOT work.\n"
-            "  - Before every 'adb sideload' to flash system_a, you MUST run 'fastboot set_active b' first,\n"
-            "    boot recovery on slot B, and then sideload (which flashes inactive system_a)."
+            "WARNING: system_b will shrink to 64 MiB (no in-OS OTA).\n"
+            "  Run 'fastboot set_active b' before every 'adb sideload' to flash system_a."
         ),
         "live_next_fastboot_tiny_b": (
-            "  system_a is resized and system_b is now 64 MiB.\n"
-            "  IMPORTANT: Before using 'adb sideload' to flash system_a, run: fastboot set_active b\n"
-            "  If flashing directly via fastboot:\n"
-            "  fastboot flash vbmeta_a vbmeta.img --disable-verity --disable-verification\n"
-            "  fastboot flash boot_a boot.img"
+            "  system_a resized; system_b = 64 MiB.\n"
+            "  Before 'adb sideload', run: fastboot set_active b\n"
+            "  Fastboot: flash vbmeta_a (--disable-verity --disable-verification) & boot_a."
         ),
         "invalid_slot": "Invalid slot. Enter 'a' or 'b'.",
         "invalid_target_slot": "Invalid slot. Enter 'both', 'tiny-b', 'a', or 'b'.",
         "invalid_size": "Size must be an integer between {min_mib} and {max_mib}.",
         "live_warn_active_only": (
-            "You selected ONLY the active slot ({active}). In Lineage Recovery / TWRP, 'adb sideload' flashes to the "
-            "INACTIVE slot ({inactive}), so flashing a large ROM via sideload will still fail! Recommended: 'both' or '{inactive}'."
+            "You selected only the active slot ({active}). 'adb sideload' flashes to slot {inactive}.\n"
+            "  Recommended: 'both' or '{inactive}'."
         ),
-        "live_warn_efs": "EFS is all-zero. Proceeding with resize is unsafe unless you intend to rebuild EFS later.",
-        "live_confirm_continue": "Continue anyway? Type '{token}' to proceed: ",
-        "live_summary_title": "--- Conversion Plan ---",
-        "live_step_backup": "[1/6] Creating mandatory pre-resize backup...",
-        "live_step_gpt": "[2/6] Computing new GPT tables and relocation script...",
-        "live_step_flash_gpt": "[3/6] Unmounting partitions and writing new GPT tables...",
-        "live_step_relocate": "[4/6] Running relocate.sh (moving shifted partition data)...",
-        "live_step_verify": "[5/6] Verifying critical partition MD5s against pre-resize backup...",
-        "live_step_userdata": "[6/6] Formatting userdata as ext4...",
+        "live_warn_efs": "EFS is all-zero. Resizing now is unsafe unless you rebuild EFS later.",
+        "live_confirm_continue": "Continue anyway? Type '{token}': ",
+        "live_summary_title": "--- Plan ---",
+        "live_step_backup": "[1/6] Backing up...",
+        "live_step_gpt": "[2/6] Building new GPT...",
+        "live_step_flash_gpt": "[3/6] Writing GPT...",
+        "live_step_relocate": "[4/6] Moving partition data...",
+        "live_step_verify": "[5/6] Verifying checksums...",
+        "live_step_userdata": "[6/6] Formatting userdata...",
         "live_busy_hint": "Device or resource busy while re-reading GPT. Reboot into recovery and run relocate.sh before booting Android!",
         "live_relocate_fail": "relocate.sh did NOT report FAIL=0 and RELOCATE_DONE! Do NOT reboot into Android.",
         "live_md5_ok": "  MD5 verified {name:<12}: {md5}",
@@ -147,11 +142,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "offline_saved": "Generated files in {out_dir}:\n  - gpt_main_new.bin\n  - gpt_backup_new.bin\n  - relocate.sh\n  - flash_commands.txt",
 
         # Modem & EFS
-        "modem_menu_title": "Modem & EFS Repair / Diagnostics",
-        "modem_1": "1. Diagnose Modem, EFS, pstore panic log, and OEM config",
-        "modem_2": "2. Restore EFS (modemst1 + modemst2 + fsg) from Backup",
-        "modem_3": "3. Rebuild EFS (Clear Japanese carrier NV lock -> enable autoselect)",
-        "modem_4": "4. Patch OEM cust.prop for IMS / VoLTE overrides",
+        "modem_menu_title": "Modem / EFS",
+        "modem_1": "1. Diagnose",
+        "modem_2": "2. Restore EFS",
+        "modem_3": "3. Rebuild EFS (reset carrier lock)",
+        "modem_4": "4. Patch VoLTE / IMS",
         "modem_0": "0. Back",
         "modem_diag_efs": "EFS partition status:",
         "modem_diag_pstore": "pstore console-ramoops-0 check:",
@@ -177,20 +172,20 @@ STRINGS: dict[str, dict[str, str]] = {
         "modem_conf_updated": "OEM modem.conf updated ({bytes} bytes, no padding).",
     },
     "vi": {
-        "app_title": "XZ2C Converter v{version} (Chuyen doi XZ2 Compact Nhat -> Quoc te)",
-        "app_subtitle": "Danh cho Xperia XZ2 Compact da mo khoa bootloader (SO-05K / SOV37 / 702SO / apollo) trong TWRP / Lineage Recovery",
+        "app_title": "XZ2C Converter v{version}",
+        "app_subtitle": "Xperia XZ2 Compact (TWRP / Lineage Recovery)",
         "choose_lang": "Select language / Chon ngon ngu:",
         "lang_en": "English",
         "lang_vi": "Tieng Viet",
         "invalid_choice": "Lua chon khong hop le. Vui long thu lai.",
-        "menu_header": "Menu Chinh",
-        "menu_1": "1. Chuyen doi Tu dong (Sao luu + Mo rong + Chuyen du lieu + Format userdata)",
-        "menu_2": "2. Kiem tra Dien thoai & Phan vung (Chi doc)",
-        "menu_3": "3. Chi Sao luu (GPT + EFS + Phan vung quan trong)",
-        "menu_4": "4. Tao GPT Offline (Tu file gpt_head.bin co san)",
-        "menu_5": "5. Sua loi Modem / EFS / VoLTE",
-        "menu_6": "6. Khoi phuc Ban sao luu (Rollback GPT / EFS)",
-        "menu_7": "7. Doi Ngon ngu (EN / VI)",
+        "menu_header": "Menu",
+        "menu_1": "1. Chuyen doi Tu dong",
+        "menu_2": "2. Kiem tra May",
+        "menu_3": "3. Sao luu",
+        "menu_4": "4. Tao GPT Offline",
+        "menu_5": "5. Sua Modem / EFS",
+        "menu_6": "6. Khoi phuc Sao luu",
+        "menu_7": "7. Ngon ngu (EN / VI)",
         "menu_0": "0. Thoat",
         "prompt_choice": "Nhap lua chon: ",
         "press_enter": "Nhan Enter de tiep tuc...",
@@ -209,7 +204,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "adb_not_root": "Recovery shell khong co quyen root (uid={uid}). Hay bat ADB root hoac dung TWRP.",
         "adb_byname_missing": "Khong tim thay thu muc /dev/block/.../by-name tren thiet bi.",
         "device_info": "Thiet bi: model={model}, device={device}, product={product}",
-        "device_active_slot": "Slot dang hoat dong: {active} (adb sideload / recovery se flash vao slot du phong: {inactive})",
+        "device_active_slot": "Slot dang chay: {active} (sideload flash vao: {inactive})",
         "device_warn_unknown": "Thiet bi '{device}' khong giong XZ2 Compact (apollo/xz2c/SO-05K/SOV37/702SO/H8314/H8324).",
         "confirm_continue_unknown": "Ban co chac muon tiep tuc? (yes/no): ",
 
@@ -258,44 +253,39 @@ STRINGS: dict[str, dict[str, str]] = {
         # Live & Offline Resize
         "prompt_gpt_file": "Duong dan file gpt_head.bin: ",
         "prompt_out_dir": "Thu muc xuat [{default}]: ",
-        "prompt_slot": "Chon slot [a = system_a (mac dinh), b = system_b]: ",
-        "prompt_target_slot": "Chon slot muc tieu [both = system_a + system_b (mac dinh), tiny-b = B 64 MiB, a, b]: ",
-        "prompt_size": "Kich thuoc {sys_name} muc tieu (MiB) [6144 = khuyen dung (mac dinh), 8192 = GSI nang, {min_mib}..{max_mib}]: ",
-        "preset_header": "Chon bo cuc phan vung:",
-        "preset_1": "  1. Khuyen dung  - 6 GiB cho ca 2 slot (~46 GiB trong) [Mac dinh, OTA & sideload OK]",
-        "preset_2": "  2. GSI nang     - 8 GiB cho ca 2 slot (~42 GiB trong) [Cho GSI port tu ROM hang]",
-        "preset_3": "  3. Toi da bo nho - 8 GiB slot A + thu nho slot B 64 MiB (~49 GiB trong) [Nang cao]",
-        "preset_4": "  4. Tuy chinh    - Tu chon slot (both / a / b / tiny-b) va dung luong MiB",
+        "prompt_slot": "Slot [a/b, mac dinh a]: ",
+        "prompt_target_slot": "Slot [both/tiny-b/a/b, mac dinh both]: ",
+        "prompt_size": "Kich thuoc {sys_name} (MiB) [9648]: ",
+        "preset_header": "Chon bo cuc:",
+        "preset_1": "  1. 9648 MiB (ca 2 slot) [Mac dinh]",
+        "preset_2": "  2. 9648 MiB (slot A + B nho 64 MiB)",
+        "preset_3": "  3. Tuy chinh",
         "preset_prompt": "Nhap lua chon [1]: ",
         "tiny_b_warn": (
-            "CANH BAO (Toi da bo nho / tiny-b): system_b se bi thu nho con 64 MiB.\n"
-            "  - Cap nhat OTA trong Android se KHONG hoat dong.\n"
-            "  - Moi lan muon dung 'adb sideload' de flash vao system_a, ban BAT BUOC phai chay\n"
-            "    'fastboot set_active b' truoc, vao recovery o slot B roi moi sideload."
+            "CANH BAO: system_b se thu nho con 64 MiB (mat cap nhat OTA).\n"
+            "  Chay 'fastboot set_active b' truoc moi lan 'adb sideload' de flash system_a."
         ),
         "live_next_fastboot_tiny_b": (
-            "  system_a da duoc mo rong va system_b hien la 64 MiB.\n"
-            "  QUAN TRONG: Truoc khi dung 'adb sideload' de flash system_a, hay chay: fastboot set_active b\n"
-            "  Neu flash truc tiep qua fastboot:\n"
-            "  fastboot flash vbmeta_a vbmeta.img --disable-verity --disable-verification\n"
-            "  fastboot flash boot_a boot.img"
+            "  Da mo rong system_a; system_b = 64 MiB.\n"
+            "  Truoc 'adb sideload', chay: fastboot set_active b\n"
+            "  Fastboot: flash vbmeta_a (--disable-verity --disable-verification) & boot_a."
         ),
         "invalid_slot": "Slot khong hop le. Hay nhap 'a' hoac 'b'.",
         "invalid_target_slot": "Slot khong hop le. Hay nhap 'both', 'tiny-b', 'a', hoac 'b'.",
         "invalid_size": "Kich thuoc phai la so nguyen tu {min_mib} den {max_mib}.",
         "live_warn_active_only": (
-            "Ban chi chon slot dang hoat dong ({active}). Trong Lineage Recovery / TWRP, 'adb sideload' luon flash vao "
-            "slot DU PHONG ({inactive}), nen flash ROM lon qua sideload van se loi! Khuyen dung: 'both' hoac '{inactive}'."
+            "Ban chi chon slot dang chay ({active}). 'adb sideload' se flash vao slot {inactive}.\n"
+            "  Khuyen dung: 'both' hoac '{inactive}'."
         ),
-        "live_warn_efs": "EFS dang bi trang toan so 0. Khong nen chia lai phan vung truoc khi xu ly EFS.",
-        "live_confirm_continue": "Van tiep tuc? Go '{token}' de xac nhan: ",
-        "live_summary_title": "--- Ke hoach Chuyen doi ---",
-        "live_step_backup": "[1/6] Dang tao ban sao luu bat buoc truoc khi sua GPT...",
-        "live_step_gpt": "[2/6] Dang tinh toan bang GPT moi va script di chuyen du lieu...",
-        "live_step_flash_gpt": "[3/6] Dang unmount va ghi bang GPT moi...",
-        "live_step_relocate": "[4/6] Dang chay relocate.sh (di chuyen du lieu cac phan vung bi dich)...",
-        "live_step_verify": "[5/6] Dang kiem tra MD5 cac phan vung quan trong voi ban sao luu...",
-        "live_step_userdata": "[6/6] Dang format userdata sang ext4...",
+        "live_warn_efs": "EFS bi trang toan so 0. Khong nen chia lai truoc khi xu ly EFS.",
+        "live_confirm_continue": "Van tiep tuc? Go '{token}': ",
+        "live_summary_title": "--- Ke hoach ---",
+        "live_step_backup": "[1/6] Dang sao luu...",
+        "live_step_gpt": "[2/6] Dang tao GPT moi...",
+        "live_step_flash_gpt": "[3/6] Dang ghi GPT...",
+        "live_step_relocate": "[4/6] Dang chuyen du lieu...",
+        "live_step_verify": "[5/6] Dang kiem tra MD5...",
+        "live_step_userdata": "[6/6] Dang format userdata...",
         "live_busy_hint": "Thiet bi dang ban (busy) khi doc lai GPT. Hay khoi dong lai vao recovery va chay relocate.sh truoc khi vao Android!",
         "live_relocate_fail": "relocate.sh KHONG bao FAIL=0 va RELOCATE_DONE! KHONG khoi dong vao Android.",
         "live_md5_ok": "  MD5 khop {name:<12}: {md5}",
@@ -318,11 +308,11 @@ STRINGS: dict[str, dict[str, str]] = {
         "offline_saved": "Da tao cac file trong {out_dir}:\n  - gpt_main_new.bin\n  - gpt_backup_new.bin\n  - relocate.sh\n  - flash_commands.txt",
 
         # Modem & EFS
-        "modem_menu_title": "Kiem tra & Sua loi Modem / EFS",
-        "modem_1": "1. Chan doan Modem, EFS, log pstore panic va cau hinh OEM",
-        "modem_2": "2. Khoi phuc EFS (modemst1 + modemst2 + fsg) tu Ban sao luu",
-        "modem_3": "3. Xay dung lai EFS (Xoa khoa NV nha mang Nhat -> bat autoselect)",
-        "modem_4": "4. Va OEM cust.prop de bat IMS / VoLTE",
+        "modem_menu_title": "Modem / EFS",
+        "modem_1": "1. Chan doan",
+        "modem_2": "2. Khoi phuc EFS",
+        "modem_3": "3. Xay dung lai EFS (xoa khoa nha mang)",
+        "modem_4": "4. Va VoLTE / IMS",
         "modem_0": "0. Quay lai",
         "modem_diag_efs": "Trang thai phan vung EFS:",
         "modem_diag_pstore": "Kiem tra pstore console-ramoops-0:",

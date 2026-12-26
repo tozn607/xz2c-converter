@@ -30,7 +30,7 @@ class TestI18nAndCli(unittest.TestCase):
             self.assertEqual(en_ph, vi_ph, f"Placeholder mismatch in key '{key}'")
 
         tr_vi = Translator("vi")
-        self.assertIn("Chuyen doi", tr_vi.t("app_title", version="1.0.0"))
+        self.assertIn("Chuyen doi", tr_vi.t("menu_1"))
 
     def test_cli_resize_offline_smoke(self) -> None:
         raw_main, _ = make_synthetic_xz2c_gpt()
