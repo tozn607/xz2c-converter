@@ -25,13 +25,14 @@ Cross-platform (Windows & macOS) tool to prepare an unlocked Japanese **Sony Xpe
 
 1. Boot into **TWRP** or **Lineage Recovery** (**Advanced => Enable ADB**) and plug in USB.
 2. Run `run.bat` (Windows) or `./run.sh` (macOS/Linux).
-3. Choose **1. Auto Convert** and pick a layout:
-
-   | Option | Layout | Free `userdata` | Notes |
-   |---|---|---|---|
-   | **1. Default** | `9648 MiB` on **both** A & B | ~40 GiB | OTA & `adb sideload` work normally |
-   | **2. Tiny B** | `9648 MiB` on A + **`64 MiB` tiny B** | ~47 GiB | **No OTA / sideload from slot A.** Stay on slot A (do not switch to slot B); flash `system_a` via fastboot |
-   | **3. Custom** | Pick slot (`both` / `tiny-b` / `a` / `b`) and MiB | Varies | Valid range: `3648`–`16384` MiB |
+3. Choose **1. Auto Convert**:
+   - **Step 1 — Mode:**
+     - **1. Both slots (A + B)** *(Default)* — OTA & `adb sideload` work normally.
+     - **2. Tiny B (A + 64 MiB B)** — More free space, **no OTA / sideload from slot A**. Stay on slot A (do not switch to slot B); flash `system_a` via fastboot.
+   - **Step 2 — Size:**
+     - **1. `6144 MiB` (6 GiB)** *(Default)*
+     - **2. `9648 MiB`**
+     - **3. Custom** (`3648`–`16384` MiB)
 
 4. Type `YES` to confirm. The tool backs up GPT & EFS, resizes, moves data, checks MD5s, and formats `userdata`.
 5. Reboot to fastboot (`adb reboot bootloader`) and flash `vbmeta`:
@@ -56,9 +57,9 @@ Cross-platform (Windows & macOS) tool to prepare an unlocked Japanese **Sony Xpe
 ```bash
 python3 main.py --lang en inspect
 python3 main.py --lang en backup [--out-dir DIR]
-python3 main.py --lang en resize-live --slot both --system-mib 9648
-python3 main.py --lang en resize-live --slot tiny-b --system-mib 9648
-python3 main.py --lang en resize-offline --main gpt_head.bin --slot both --system-mib 9648 --out-dir gpt_out
+python3 main.py --lang en resize-live --slot both --system-mib 6144
+python3 main.py --lang en resize-live --slot tiny-b --system-mib 6144
+python3 main.py --lang en resize-offline --main gpt_head.bin --slot both --system-mib 6144 --out-dir gpt_out
 python3 main.py --lang en rollback --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS --target gpt
 python3 main.py --lang en modem diagnose [--slot a]
 python3 main.py --lang en modem rebuild-efs
@@ -88,13 +89,14 @@ Công cụ (Windows & macOS) chuẩn bị **Sony Xperia XZ2 Compact** bản Nh�
 
 1. Vào **TWRP** hoặc **Lineage Recovery** (**Advanced => Enable ADB**) và cắm USB.
 2. Chạy `run.bat` (Windows) hoặc `./run.sh` (macOS/Linux).
-3. Chọn **1. Chuyển đổi Tự động** và chọn bố cục:
-
-   | Tùy chọn | Bố cục | `userdata` trống | Ghi chú |
-   |---|---|---|---|
-   | **1. Mặc định** | `9648 MiB` cho **cả A & B** | ~40 GiB | OTA & `adb sideload` bình thường |
-   | **2. B nhỏ** | `9648 MiB` cho A + **`64 MiB` B nhỏ** | ~47 GiB | **Mất OTA / sideload từ slot A.** Giữ nguyên slot A (không chuyển sang slot B); flash `system_a` qua fastboot |
-   | **3. Tùy chỉnh** | Tự chọn slot (`both` / `tiny-b` / `a` / `b`) và MiB | Tùy chọn | Dải: `3648`–`16384` MiB |
+3. Chọn **1. Chuyển đổi Tự động**:
+   - **Bước 1 — Chế độ:**
+     - **1. Cả 2 slot (A + B)** *(Mặc định)* — OTA & `adb sideload` hoạt động bình thường.
+     - **2. B nhỏ (A + 64 MiB B)** — Trống nhiều bộ nhớ hơn, **mất OTA / sideload từ slot A**. Giữ nguyên slot A (không chuyển sang slot B); flash `system_a` qua fastboot.
+   - **Bước 2 — Dung lượng:**
+     - **1. `6144 MiB` (6 GiB)** *(Mặc định)*
+     - **2. `9648 MiB`**
+     - **3. Tùy chỉnh** (`3648`–`16384` MiB)
 
 4. Gõ `CO` để xác nhận. Công cụ tự sao lưu GPT & EFS, chia lại phân vùng, chuyển dữ liệu, kiểm tra MD5 và format `userdata`.
 5. Vào fastboot (`adb reboot bootloader`) và flash `vbmeta`:
@@ -119,9 +121,9 @@ Công cụ (Windows & macOS) chuẩn bị **Sony Xperia XZ2 Compact** bản Nh�
 ```bash
 python3 main.py --lang vi inspect
 python3 main.py --lang vi backup [--out-dir DIR]
-python3 main.py --lang vi resize-live --slot both --system-mib 9648
-python3 main.py --lang vi resize-live --slot tiny-b --system-mib 9648
-python3 main.py --lang vi resize-offline --main gpt_head.bin --slot both --system-mib 9648 --out-dir gpt_out
+python3 main.py --lang vi resize-live --slot both --system-mib 6144
+python3 main.py --lang vi resize-live --slot tiny-b --system-mib 6144
+python3 main.py --lang vi resize-offline --main gpt_head.bin --slot both --system-mib 6144 --out-dir gpt_out
 python3 main.py --lang vi rollback --backup-dir backups/xz2c_backup_YYYYMMDD_HHMMSS --target gpt
 python3 main.py --lang vi modem diagnose [--slot a]
 python3 main.py --lang vi modem rebuild-efs

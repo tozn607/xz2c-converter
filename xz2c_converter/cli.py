@@ -12,6 +12,7 @@ from .backup import BackupError, restore_gpt, run_full_backup
 from .gpt import (
     MAX_SYSTEM_MIB,
     MIN_SYSTEM_MIB,
+    PRESET_RECOMMENDED_MIB,
     PRESET_STANDARD_MIB,
     GptError,
 )
@@ -57,25 +58,31 @@ def _prompt_target_slot(tr: Translator) -> str:
         print(tr.t("invalid_target_slot"))
 
 
-def _prompt_auto_preset(tr: Translator) -> tuple[str, int]:
-    print("\n" + tr.t("preset_header"))
-    for idx in ("1", "2", "3"):
-        print(tr.t(f"preset_{idx}"))
+def _prompt_auto_mode(tr: Translator) -> str:
+    print("\n" + tr.t("mode_header"))
+    print(tr.t("mode_1"))
+    print(tr.t("mode_2"))
     while True:
-        sel = input(tr.t("preset_prompt")).strip()
+        sel = input(tr.t("mode_prompt")).strip()
         if sel in ("", "1"):
-            return "both", PRESET_STANDARD_MIB
+            return "both"
         if sel == "2":
-            return "tiny-b", PRESET_STANDARD_MIB
+            return "tiny-b"
+        print(tr.t("invalid_choice"))
+
+
+def _prompt_auto_size(sys_name: str, tr: Translator) -> int:
+    print("\n" + tr.t("size_header"))
+    for idx in ("1", "2", "3"):
+        print(tr.t(f"size_{idx}"))
+    while True:
+        sel = input(tr.t("size_prompt")).strip()
+        if sel in ("", "1"):
+            return PRESET_RECOMMENDED_MIB
+        if sel == "2":
+            return PRESET_STANDARD_MIB
         if sel == "3":
-            slot = _prompt_target_slot(tr)
-            if slot == "both":
-                sys_lbl = "system_a+b"
-            elif slot == "tiny-b":
-                sys_lbl = "system_a+tiny_b"
-            else:
-                sys_lbl = f"system_{slot}"
-            return slot, _prompt_size(sys_lbl, tr)
+            return _prompt_size(sys_name, tr)
         print(tr.t("invalid_choice"))
 
 
@@ -83,7 +90,7 @@ def _prompt_size(sys_name: str, tr: Translator) -> int:
     while True:
         val = input(tr.t("prompt_size", sys_name=sys_name, min_mib=MIN_SYSTEM_MIB, max_mib=MAX_SYSTEM_MIB)).strip()
         if val == "":
-            return PRESET_STANDARD_MIB
+            return PRESET_RECOMMENDED_MIB
         if val.isdigit():
             sz = int(val)
             if MIN_SYSTEM_MIB <= sz <= MAX_SYSTEM_MIB:
@@ -183,7 +190,9 @@ def interactive_loop(serial: str | None, lang: str | None) -> int:
         try:
             if choice == "1":
                 adb, info = _connect_and_check(serial, tr)
-                slot, sz = _prompt_auto_preset(tr)
+                slot = _prompt_auto_mode(tr)
+                sys_lbl = "system_a+b" if slot == "both" else "system_a+tiny_b"
+                sz = _prompt_auto_size(sys_lbl, tr)
                 resize_live(adb, info, slot=slot, target_mib=sz, tr=tr)
             elif choice == "2":
                 adb, info = _connect_and_check(serial, tr)
@@ -233,12 +242,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_off = sub.add_parser("resize-offline", help="Generate resized GPTs & relocate.sh from gpt_head.bin")
     p_off.add_argument("--main", required=True, help="Path to gpt_head.bin")
     p_off.add_argument("--slot", choices=("both", "tiny-b", "a", "b"), default="both", help="Target system slot (default: both)")
-    p_off.add_argument("--system-mib", type=int, default=PRESET_STANDARD_MIB, help=f"Target MiB (default: {PRESET_STANDARD_MIB})")
+    p_off.add_argument("--system-mib", type=int, default=PRESET_RECOMMENDED_MIB, help=f"Target MiB (default: {PRESET_RECOMMENDED_MIB})")
     p_off.add_argument("--out-dir", default="gpt_out", help="Output directory")
 
     p_live = sub.add_parser("resize-live", help="Guided live conversion in recovery")
     p_live.add_argument("--slot", choices=("both", "tiny-b", "a", "b"), default="both", help="Target system slot (default: both)")
-    p_live.add_argument("--system-mib", type=int, default=PRESET_STANDARD_MIB, help=f"Target MiB (default: {PRESET_STANDARD_MIB})")
+    p_live.add_argument("--system-mib", type=int, default=PRESET_RECOMMENDED_MIB, help=f"Target MiB (default: {PRESET_RECOMMENDED_MIB})")
     p_live.add_argument("--out-dir", default=None, help="Output directory for generated GPT files")
     p_live.add_argument("--backup-dir", default=None, help="Directory for mandatory pre-resize backup")
     p_live.add_argument("--yes", action="store_true", help="Skip interactive confirmation prompts")
