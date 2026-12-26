@@ -30,7 +30,7 @@ Cross-platform (Windows & macOS) tool to prepare an unlocked Japanese **Sony Xpe
    | Option | Layout | Free `userdata` | Notes |
    |---|---|---|---|
    | **1. Default** | `9648 MiB` on **both** A & B | ~40 GiB | OTA & `adb sideload` work normally |
-   | **2. Tiny B** | `9648 MiB` on A + **`64 MiB` tiny B** | ~47 GiB | **No OTA.** Run `fastboot set_active b` before every `adb sideload` |
+   | **2. Tiny B** | `9648 MiB` on A + **`64 MiB` tiny B** | ~47 GiB | **No OTA / sideload from slot A.** Stay on slot A (do not switch to slot B); flash `system_a` via fastboot |
    | **3. Custom** | Pick slot (`both` / `tiny-b` / `a` / `b`) and MiB | Varies | Valid range: `3648`–`16384` MiB |
 
 4. Type `YES` to confirm. The tool backs up GPT & EFS, resizes, moves data, checks MD5s, and formats `userdata`.
@@ -93,7 +93,7 @@ Công cụ (Windows & macOS) chuẩn bị **Sony Xperia XZ2 Compact** bản Nh�
    | Tùy chọn | Bố cục | `userdata` trống | Ghi chú |
    |---|---|---|---|
    | **1. Mặc định** | `9648 MiB` cho **cả A & B** | ~40 GiB | OTA & `adb sideload` bình thường |
-   | **2. B nhỏ** | `9648 MiB` cho A + **`64 MiB` B nhỏ** | ~47 GiB | **Mất OTA.** Chạy `fastboot set_active b` trước mỗi lần `adb sideload` |
+   | **2. B nhỏ** | `9648 MiB` cho A + **`64 MiB` B nhỏ** | ~47 GiB | **Mất OTA / sideload từ slot A.** Giữ nguyên slot A (không chuyển sang slot B); flash `system_a` qua fastboot |
    | **3. Tùy chỉnh** | Tự chọn slot (`both` / `tiny-b` / `a` / `b`) và MiB | Tùy chọn | Dải: `3648`–`16384` MiB |
 
 4. Gõ `CO` để xác nhận. Công cụ tự sao lưu GPT & EFS, chia lại phân vùng, chuyển dữ liệu, kiểm tra MD5 và format `userdata`.

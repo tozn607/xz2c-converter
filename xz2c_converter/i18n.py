@@ -96,13 +96,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "preset_3": "  3. Custom",
         "preset_prompt": "Enter choice [1]: ",
         "tiny_b_warn": (
-            "WARNING: system_b will shrink to 64 MiB (no in-OS OTA).\n"
-            "  Run 'fastboot set_active b' before every 'adb sideload' to flash system_a."
+            "WARNING: system_b will shrink to 64 MiB (no in-OS OTA / adb sideload from slot A).\n"
+            "  Stay on slot A (do NOT switch to slot B); flash ROMs/GSIs directly to system_a via fastboot."
         ),
         "live_next_fastboot_tiny_b": (
-            "  system_a resized; system_b = 64 MiB.\n"
-            "  Before 'adb sideload', run: fastboot set_active b\n"
-            "  Fastboot: flash vbmeta_a (--disable-verity --disable-verification) & boot_a."
+            "  system_a resized; system_b = 64 MiB. Stay on slot A (do NOT switch to slot B).\n"
+            "  Flash directly to slot A via fastboot:\n"
+            "  fastboot flash vbmeta_a vbmeta.img --disable-verity --disable-verification\n"
+            "  fastboot flash boot_a boot.img"
         ),
         "invalid_slot": "Invalid slot. Enter 'a' or 'b'.",
         "invalid_target_slot": "Invalid slot. Enter 'both', 'tiny-b', 'a', or 'b'.",
@@ -262,13 +263,14 @@ STRINGS: dict[str, dict[str, str]] = {
         "preset_3": "  3. Tuy chinh",
         "preset_prompt": "Nhap lua chon [1]: ",
         "tiny_b_warn": (
-            "CANH BAO: system_b se thu nho con 64 MiB (mat cap nhat OTA).\n"
-            "  Chay 'fastboot set_active b' truoc moi lan 'adb sideload' de flash system_a."
+            "CANH BAO: system_b se thu nho con 64 MiB (khong dung duoc OTA / adb sideload tu slot A).\n"
+            "  Giu nguyen slot A (KHONG chuyen sang slot B); flash ROM/GSI truc tiep vao system_a qua fastboot."
         ),
         "live_next_fastboot_tiny_b": (
-            "  Da mo rong system_a; system_b = 64 MiB.\n"
-            "  Truoc 'adb sideload', chay: fastboot set_active b\n"
-            "  Fastboot: flash vbmeta_a (--disable-verity --disable-verification) & boot_a."
+            "  Da mo rong system_a; system_b = 64 MiB. Giu nguyen slot A (KHONG chuyen sang slot B).\n"
+            "  Flash truc tiep vao slot A qua fastboot:\n"
+            "  fastboot flash vbmeta_a vbmeta.img --disable-verity --disable-verification\n"
+            "  fastboot flash boot_a boot.img"
         ),
         "invalid_slot": "Slot khong hop le. Hay nhap 'a' hoac 'b'.",
         "invalid_target_slot": "Slot khong hop le. Hay nhap 'both', 'tiny-b', 'a', hoac 'b'.",

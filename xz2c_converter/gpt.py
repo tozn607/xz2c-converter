@@ -587,7 +587,7 @@ def generate_flash_commands(res: ResizeResult) -> str:
         vb_cmd = (
             "fastboot flash vbmeta_a vbmeta.img --disable-verity --disable-verification\n"
             "fastboot flash boot_a boot.img\n"
-            "# NOTE: Before using 'adb sideload' to flash system_a, run: fastboot set_active b"
+            "# NOTE: Stay on slot A (do NOT switch to slot B); flash ROM/GSI directly to system_a."
         )
     else:
         slot = res.sys_name.split("_")[-1]
